@@ -46,6 +46,8 @@ extension TreeNode {
                         try await container.layoutTiles(point, width: width, height: height, virtual: virtual, context)
                     case .accordion:
                         try await container.layoutAccordion(point, width: width, height: height, virtual: virtual, context)
+                    case .carousel:
+                        try await container.layoutCarousel(point, width: width, height: height, virtual: virtual, context)
                 }
             case .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer,
                  .macosPopupWindowsContainer, .macosHiddenAppsWindowsContainer:
@@ -162,6 +164,143 @@ extension TilingContainer {
                         context,
                     )
             }
+        }
+    }
+
+    @MainActor
+    fileprivate func layoutCarousel(_ point: CGPoint, width: CGFloat, height: CGFloat, virtual: Rect, _ context: LayoutContext) async throws {
+        let count = children.count
+        guard count > 0 else { return }
+        let stepDirection = carouselDirection.stepDirection
+
+        let configuredHorizontalPadding = max(0, config.carouselPaddingHorizontal)
+        let configuredVerticalPadding = max(0, config.carouselPaddingVertical)
+        let stepX = carouselStep(
+            configuredPadding: configuredHorizontalPadding,
+            dimension: width,
+            count: count,
+            direction: stepDirection.x,
+        )
+        let stepY = carouselStep(
+            configuredPadding: configuredVerticalPadding,
+            dimension: height,
+            count: count,
+            direction: stepDirection.y,
+        )
+        let totalOffsetX = abs(stepX) * CGFloat(max(0, count - 1))
+        let totalOffsetY = abs(stepY) * CGFloat(max(0, count - 1))
+        let childWidth = max(1, width - totalOffsetX)
+        let childHeight = max(1, height - totalOffsetY)
+        let frontX = point.x + (stepX < 0 ? totalOffsetX : 0)
+        let frontY = point.y + (stepY < 0 ? totalOffsetY : 0)
+
+        for (index, child) in children.enumerated() {
+            let depth = CGFloat(count - 1 - index)
+            let childPoint = CGPoint(
+                x: frontX + stepX * depth,
+                y: frontY + stepY * depth,
+            )
+            let childVirtual = Rect(
+                topLeftX: virtual.topLeftX + (childPoint.x - point.x),
+                topLeftY: virtual.topLeftY + (childPoint.y - point.y),
+                width: childWidth,
+                height: childHeight,
+            )
+            try await child.layoutRecursive(
+                childPoint,
+                width: childWidth,
+                height: childHeight,
+                virtual: childVirtual,
+                context,
+            )
+        }
+
+    }
+}
+
+private func carouselStep(configuredPadding: Int, dimension: CGFloat, count: Int, direction: CGFloat) -> CGFloat {
+    guard count > 1, direction != 0 else { return 0 }
+    let maxStep = max(0, (dimension - 1) / CGFloat(count - 1))
+    let clamped = min(CGFloat(configuredPadding), maxStep)
+    return clamped * direction
+}
+
+func computeCarouselRaiseSequence(currentOrder: [UInt32], desiredOrder: [UInt32]) -> [UInt32] {
+    guard currentOrder.count == desiredOrder.count else {
+        return Array(desiredOrder.reversed())
+    }
+
+    var mismatchIndex: Int? = nil
+    for i in stride(from: desiredOrder.count - 1, through: 0, by: -1) {
+        if currentOrder[i] != desiredOrder[i] {
+            mismatchIndex = i
+            break
+        }
+    }
+
+    guard let mismatchIndex else { return [] }
+    let rebuildPrefix = Array(desiredOrder[0...mismatchIndex])
+    return Array(rebuildPrefix.reversed())
+}
+
+@MainActor
+func currentNativeOrder(for desiredOrder: [UInt32]) -> [UInt32] {
+    let relevantIds = Set(desiredOrder)
+    return (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? [])
+        .compactMap { info -> UInt32? in
+            guard let windowNumber = info[kCGWindowNumber as String] as? Int else { return nil }
+            let windowId = UInt32(windowNumber)
+            return relevantIds.contains(windowId) ? windowId : nil
+        }
+}
+
+func deriveOrderAfterNativeFocus(currentOrder: [UInt32], focusedWindowId: UInt32) -> [UInt32] {
+    [focusedWindowId] + currentOrder.filter { $0 != focusedWindowId }
+}
+
+@MainActor
+private func desiredCarouselOrder(for container: TilingContainer) -> [UInt32] {
+    container.children.reversed().flatMap { $0.allLeafWindowsRecursive }.map(\.windowId)
+}
+
+@MainActor
+private func performSuppressedRaiseSequence(_ windowIds: [UInt32], reason: String) async throws {
+    guard !windowIds.isEmpty else { return }
+    registerSuppressedFocusedWindowChanged(for: windowIds, reason: reason)
+    for windowId in windowIds {
+        guard let window = Window.get(byId: windowId) else { continue }
+        try await window.nativeRaise(registerSuppressedEvents: false)
+    }
+}
+
+@MainActor
+private func restackCarouselIfNeeded(_ container: TilingContainer) async throws {
+    guard container.layout == .carousel else { return }
+    let desiredOrder = desiredCarouselOrder(for: container)
+    guard desiredOrder.count > 1 else { return }
+    let currentOrder = currentNativeOrder(for: desiredOrder)
+    let raiseSequence = computeCarouselRaiseSequence(currentOrder: currentOrder, desiredOrder: desiredOrder)
+    guard !raiseSequence.isEmpty else { return }
+    try await performSuppressedRaiseSequence(raiseSequence, reason: "carouselRestack")
+}
+
+@MainActor
+private func allCarouselContainers(in node: TreeNode) -> [TilingContainer] {
+    var result: [TilingContainer] = []
+    if let container = node as? TilingContainer, container.layout == .carousel {
+        result.append(container)
+    }
+    for child in node.children {
+        result += allCarouselContainers(in: child)
+    }
+    return result
+}
+
+@MainActor
+func restackVisibleCarouselsIfNeeded() async throws {
+    for workspace in Workspace.all where workspace.isVisible {
+        for container in allCarouselContainers(in: workspace.rootTilingContainer) {
+            try await restackCarouselIfNeeded(container)
         }
     }
 }

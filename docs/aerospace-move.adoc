@@ -9,7 +9,7 @@ include::util/man-attributes.adoc[]
 == Synopsis
 [verse]
 // tag::synopsis[]
-aerospace move [-h|--help] [--window-id <window-id>] [--boundaries <boundary>] [--boundaries-action <boundary-action>] (left|down|up|right)
+aerospace move [-h|--help] [--window-id <window-id>] [--boundaries <boundary>] [--boundaries-action <boundary-action>] [--on-carousel <carousel-action>] (left|down|up|right)
 
 // end::synopsis[]
 
@@ -38,6 +38,15 @@ The default is: `workspace`
 Defines the behavior when requested to move across the `<boundary>`. +
 `<boundary-action>` possible values: `(stop|fail|create-implicit-container)`. +
 The default is: `create-implicit-container`
+
+--on-carousel <carousel-action>::
+Defines how directional move behaves when it encounters a carousel container. +
+`<carousel-action>` possible values: `(rotate|leave)`. +
+`rotate` keeps move local to the carousel and reorders its windows. +
+`leave` ignores the carousel as an intra-container move target and immediately uses the normal outward/boundary move behavior instead. +
+The default is: `leave` +
++
+Examples: `move right --on-carousel rotate` reorders windows inside a matching carousel, while `move right --on-carousel leave` skips carousel-local reordering and continues with the usual outward move behavior.
 
 // =========================================================== Examples
 include::util/conditional-examples-header.adoc[]

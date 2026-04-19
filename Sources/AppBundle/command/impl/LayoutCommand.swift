@@ -15,21 +15,55 @@ struct LayoutCommand: Command {
         if window.matchesDescription(targetDescription) { return false }
         switch targetDescription {
             case .h_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, window: window)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .v_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, window: window)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, window: window)
             case .h_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, window: window)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .v_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, window: window)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, window: window)
             case .accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, window: window)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, window: window)
             case .tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, window: window)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, window: window)
+            case .carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, window: window)
+            case .l_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, window: window)
+            case .r_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, window: window)
+            case .t_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, window: window)
+            case .b_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, window: window)
+            case .tl_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
+            case .tr_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
+            case .bl_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
+            case .br_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, window: window)
             case .horizontal:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, window: window)
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .vertical:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, window: window)
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, window: window)
+            case .left:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, window: window)
+            case .right:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, window: window)
+            case .top:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, window: window)
+            case .bottom:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, window: window)
+            case .topLeft:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
+            case .topRight:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
+            case .bottomLeft:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
+            case .bottomRight:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, window: window)
             case .tiling:
                 guard let parent = window.parent else { return false }
                 switch parent.cases {
@@ -75,14 +109,33 @@ struct LayoutCommand: Command {
     }
 }
 
-@MainActor private func changeTilingLayout(_ io: CmdIo, targetLayout: Layout?, targetOrientation: Orientation?, window: Window) -> Bool {
+@MainActor private func changeTilingLayout(
+    _ io: CmdIo,
+    targetLayout: Layout?,
+    targetOrientation: Orientation?,
+    targetCarouselDirection: CarouselDirection?,
+    window: Window,
+) -> Bool {
     guard let parent = window.parent else { return false }
     switch parent.cases {
         case .tilingContainer(let parent):
-            let targetOrientation = targetOrientation ?? parent.orientation
+            if targetLayout == nil, targetOrientation != nil, parent.layout == .carousel {
+                return io.err("Carousel layout doesn't support 'horizontal' or 'vertical'. Use an explicit '*_carousel' layout")
+            }
+            if targetLayout == nil, targetCarouselDirection != nil, parent.layout != .carousel {
+                return io.err("Carousel direction can only be changed for carousel layout. Use 'layout carousel' or an explicit '*_carousel' layout")
+            }
             let targetLayout = targetLayout ?? parent.layout
+            let targetOrientation = targetOrientation ?? parent.orientation
+            let targetCarouselDirection = targetCarouselDirection ?? parent.carouselDirection
             parent.layout = targetLayout
-            parent.changeOrientation(targetOrientation)
+            parent.carouselDirection = targetCarouselDirection
+            switch targetLayout {
+                case .tiles, .accordion:
+                    parent.changeOrientation(targetOrientation)
+                case .carousel:
+                    break
+            }
             return true
         case .workspace, .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer,
              .macosPopupWindowsContainer, .macosHiddenAppsWindowsContainer:
@@ -95,8 +148,25 @@ extension Window {
         return switch layout {
             case .accordion:   (parent as? TilingContainer)?.layout == .accordion
             case .tiles:       (parent as? TilingContainer)?.layout == .tiles
+            case .carousel:    (parent as? TilingContainer)?.layout == .carousel
+            case .l_carousel:  (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .l } == true
+            case .r_carousel:  (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .r } == true
+            case .t_carousel:  (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .t } == true
+            case .b_carousel:  (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .b } == true
+            case .tl_carousel: (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .tl } == true
+            case .tr_carousel: (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .tr } == true
+            case .bl_carousel: (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .bl } == true
+            case .br_carousel: (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .br } == true
             case .horizontal:  (parent as? TilingContainer)?.orientation == .h
             case .vertical:    (parent as? TilingContainer)?.orientation == .v
+            case .left:        (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .l } == true
+            case .right:       (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .r } == true
+            case .top:         (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .t } == true
+            case .bottom:      (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .b } == true
+            case .topLeft:     (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .tl } == true
+            case .topRight:    (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .tr } == true
+            case .bottomLeft:  (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .bl } == true
+            case .bottomRight: (parent as? TilingContainer).map { $0.layout == .carousel && $0.carouselDirection == .br } == true
             case .h_accordion: (parent as? TilingContainer).map { $0.layout == .accordion && $0.orientation == .h } == true
             case .v_accordion: (parent as? TilingContainer).map { $0.layout == .accordion && $0.orientation == .v } == true
             case .h_tiles:     (parent as? TilingContainer).map { $0.layout == .tiles && $0.orientation == .h } == true

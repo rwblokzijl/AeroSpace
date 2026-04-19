@@ -28,6 +28,9 @@ final class FocusCommandTest: XCTestCase {
         var expected = FocusCmdArgs(rawArgs: [], cardinalOrDfsDirection: .direction(.left))
         expected.rawBoundaries = .workspace
         testParseCommandSucc("focus --boundaries workspace left", expected)
+        expected = FocusCmdArgs(rawArgs: [], cardinalOrDfsDirection: .direction(.left))
+        expected.rawOnCarousel = .leave
+        testParseCommandSucc("focus --on-carousel leave left", expected)
 
         assertEquals(
             parseCommand("focus --boundaries workspace --boundaries workspace left").errorOrNil,
@@ -50,6 +53,16 @@ final class FocusCommandTest: XCTestCase {
             parseCommand("focus left --boundaries-action wrap-around-the-workspace --wrap-around").errorOrNil,
             "ERROR: Conflicting options: --boundaries-action, --wrap-around",
         )
+        assertEquals(
+            parseCommand("focus --on-carousel leave dfs-next").errorOrNil,
+            "--on-carousel only supports directional focus",
+        )
+    }
+
+    func testOnCarouselDefaultsToRotate() {
+        let command = parseCommand("focus left").cmdOrDie as! FocusCommand
+        assertEquals(command.args.rawOnCarousel, nil)
+        assertEquals(command.args.onCarousel, .rotate)
     }
 
     func testFocus() {
@@ -123,6 +136,191 @@ final class FocusCommandTest: XCTestCase {
         args.rawBoundariesAction = .wrapAroundTheWorkspace
         try await FocusCommand(args: args).run(.defaultEnv, .emptyStdin)
         assertEquals(focus.windowOrNil?.windowId, 2)
+    }
+
+    // MARK: - Carousel rotation
+
+    func testFocusCarouselCyclesToTheNextWindow() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .tl
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TestWindow.new(id: 2, parent: $0)
+            TestWindow.new(id: 3, parent: $0)
+            assertEquals(TestWindow.new(id: 4, parent: $0).focusWindow(), true)
+        }
+
+        try await FocusCommand.new(direction: .right).run(.defaultEnv, .emptyStdin)
+        assertEquals(focus.windowOrNil?.windowId, 1)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .tl_carousel([.window(2), .window(3), .window(4), .window(1)]))
+
+        try await FocusCommand.new(direction: .down).run(.defaultEnv, .emptyStdin)
+        assertEquals(focus.windowOrNil?.windowId, 2)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .tl_carousel([.window(3), .window(4), .window(1), .window(2)]))
+    }
+
+    func testFocusCarouselCyclesToThePreviousWindow() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .tl
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TestWindow.new(id: 2, parent: $0)
+            TestWindow.new(id: 3, parent: $0)
+            assertEquals(TestWindow.new(id: 4, parent: $0).focusWindow(), true)
+        }
+
+        try await FocusCommand.new(direction: .left).run(.defaultEnv, .emptyStdin)
+        assertEquals(focus.windowOrNil?.windowId, 3)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .tl_carousel([.window(4), .window(1), .window(2), .window(3)]))
+    }
+
+    func testFocusCarouselRotatesForAxisAlignedVariant() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .l
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TestWindow.new(id: 2, parent: $0)
+            assertEquals(TestWindow.new(id: 3, parent: $0).focusWindow(), true)
+        }
+
+        try await FocusCommand.new(direction: .right).run(.defaultEnv, .emptyStdin)
+        assertEquals(focus.windowOrNil?.windowId, 1)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .l_carousel([.window(2), .window(3), .window(1)]))
+
+        try await FocusCommand.new(direction: .left).run(.defaultEnv, .emptyStdin)
+        assertEquals(focus.windowOrNil?.windowId, 3)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .l_carousel([.window(1), .window(2), .window(3)]))
+    }
+
+    func testFocusCarouselVariantsCanCycleToTheNextWindow() async throws {
+        let cases: [(CarouselDirection, CardinalDirection)] = [
+            (.l, .right),
+            (.r, .left),
+            (.t, .down),
+            (.b, .up),
+            (.tl, .right),
+            (.tr, .left),
+            (.bl, .right),
+            (.br, .left),
+        ]
+
+        for (variant, direction) in cases {
+            setUpWorkspacesForTests()
+            let workspace = Workspace.get(byName: name)
+            workspace.rootTilingContainer.layout = .carousel
+            workspace.rootTilingContainer.carouselDirection = variant
+            workspace.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0)
+                TestWindow.new(id: 3, parent: $0)
+                assertEquals(TestWindow.new(id: 4, parent: $0).focusWindow(), true)
+            }
+
+            try await FocusCommand.new(direction: direction).run(.defaultEnv, .emptyStdin)
+
+            assertEquals(focus.windowOrNil?.windowId, 1)
+            assertEquals(workspace.rootTilingContainer.children.compactMap { ($0 as? Window)?.windowId }, [2, 3, 4, 1])
+        }
+    }
+
+    func testFocusCarouselVariantsCanCycleToThePreviousWindow() async throws {
+        let cases: [(CarouselDirection, CardinalDirection)] = [
+            (.l, .left),
+            (.r, .right),
+            (.t, .up),
+            (.b, .down),
+            (.tl, .left),
+            (.tr, .up),
+            (.bl, .down),
+            (.br, .right),
+        ]
+
+        for (variant, direction) in cases {
+            setUpWorkspacesForTests()
+            let workspace = Workspace.get(byName: name)
+            workspace.rootTilingContainer.layout = .carousel
+            workspace.rootTilingContainer.carouselDirection = variant
+            workspace.rootTilingContainer.apply {
+                TestWindow.new(id: 1, parent: $0)
+                TestWindow.new(id: 2, parent: $0)
+                TestWindow.new(id: 3, parent: $0)
+                assertEquals(TestWindow.new(id: 4, parent: $0).focusWindow(), true)
+            }
+
+            try await FocusCommand.new(direction: direction).run(.defaultEnv, .emptyStdin)
+
+            assertEquals(focus.windowOrNil?.windowId, 3)
+            assertEquals(workspace.rootTilingContainer.children.compactMap { ($0 as? Window)?.windowId }, [4, 1, 2, 3])
+        }
+    }
+
+    // MARK: - Carousel leave
+
+    func testFocusCarouselLeaveEscapesToSiblingOutsideCarousel() async throws {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        var carousel: TilingContainer!
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            carousel = TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1)
+        }
+        carousel.layout = .carousel
+        carousel.carouselDirection = .l
+        carousel.apply {
+            TestWindow.new(id: 2, parent: $0)
+            assertEquals(TestWindow.new(id: 3, parent: $0).focusWindow(), true)
+        }
+
+        var args = FocusCmdArgs(rawArgs: [], cardinalOrDfsDirection: .direction(.left))
+        args.rawOnCarousel = .leave
+        try await FocusCommand(args: args).run(.defaultEnv, .emptyStdin)
+
+        assertEquals(focus.windowOrNil?.windowId, 1)
+        assertEquals(carousel.layoutDescription, .l_carousel([.window(2), .window(3)]))
+    }
+
+    func testFocusCarouselLeaveEscapesFromDiagonalVariant() async throws {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        var carousel: TilingContainer!
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            carousel = TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1)
+        }
+        carousel.layout = .carousel
+        carousel.carouselDirection = .tl
+        carousel.apply {
+            TestWindow.new(id: 2, parent: $0)
+            assertEquals(TestWindow.new(id: 3, parent: $0).focusWindow(), true)
+        }
+
+        var args = FocusCmdArgs(rawArgs: [], cardinalOrDfsDirection: .direction(.left))
+        args.rawOnCarousel = .leave
+        try await FocusCommand(args: args).run(.defaultEnv, .emptyStdin)
+
+        assertEquals(focus.windowOrNil?.windowId, 1)
+        assertEquals(carousel.layoutDescription, .tl_carousel([.window(2), .window(3)]))
+    }
+
+    func testFocusCarouselLeaveFallsBackToBoundaryAction() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .l
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            assertEquals(TestWindow.new(id: 2, parent: $0).focusWindow(), true)
+        }
+
+        var args = FocusCmdArgs(rawArgs: [], cardinalOrDfsDirection: .direction(.left))
+        args.rawOnCarousel = .leave
+        args.rawBoundariesAction = .fail
+
+        assertEquals(try await FocusCommand(args: args).run(.defaultEnv, .emptyStdin).exitCode, 1)
+        assertEquals(focus.windowOrNil?.windowId, 2)
+        assertEquals(workspace.rootTilingContainer.layoutDescription, .l_carousel([.window(1), .window(2)]))
     }
 
     func testFocusFindMruLeaf() async throws {

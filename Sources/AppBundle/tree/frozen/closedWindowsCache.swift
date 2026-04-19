@@ -92,6 +92,7 @@ private func restoreTreeRecursive(frozenContainer: FrozenContainer, parent: NonL
         adaptiveWeight: frozenContainer.weight,
         frozenContainer.orientation,
         frozenContainer.layout,
+        carouselDirection: frozenContainer.carouselDirection,
         index: index,
     )
 

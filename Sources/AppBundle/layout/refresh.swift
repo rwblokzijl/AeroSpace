@@ -40,7 +40,10 @@ func runRefreshSessionBlocking(
             updateTrayText()
             SecureInputPanel.shared.refresh()
             try await normalizeLayoutReason()
-            if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+            if shouldLayoutWorkspaces {
+                try await layoutWorkspaces()
+                try await restackVisibleCarouselsIfNeeded()
+            }
         }
     }
 }
@@ -74,6 +77,7 @@ func runLightSession<T>(
             if focusBefore != focusAfter {
                 focusAfter?.nativeFocus() // syncFocusToMacOs
             }
+            try await restackVisibleCarouselsIfNeeded()
             scheduleRefreshSession(event)
             return result
         }
@@ -130,8 +134,12 @@ private func refresh() async throws {
 
 func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: UnsafeMutableRawPointer?) {
     let notif = notif as String
+    let windowId = ax.containingWindowId()
     Task { @MainActor in
         if !TrayMenuModel.shared.isEnabled { return }
+        if let _ = consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) {
+            return
+        }
         scheduleRefreshSession(.ax(notif))
     }
 }
