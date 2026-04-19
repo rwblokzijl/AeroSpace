@@ -6,6 +6,22 @@ import XCTest
 final class MoveCommandTest: XCTestCase {
     override func setUp() async throws { setUpWorkspacesForTests() }
 
+    // MARK: - Parsing
+
+    func testParse() {
+        var expected = MoveCmdArgs(rawArgs: [], .left)
+        expected.rawOnCarousel = .leave
+        testParseCommandSucc("move --on-carousel leave left", expected)
+    }
+
+    func testOnCarouselDefaultsToLeave() {
+        let command = parseCommand("move left").cmdOrDie as! MoveCommand
+        assertEquals(command.args.rawOnCarousel, nil)
+        assertEquals(command.args.onCarousel, .leave)
+    }
+
+    // MARK: - Basic move behavior
+
     func testMove_swapWindows() async throws {
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
@@ -103,6 +119,8 @@ final class MoveCommandTest: XCTestCase {
         assertEquals(window1.vWeight, 1)
         assertEquals(window1.hWeight, 1)
     }
+
+    // MARK: - Boundaries
 
     func testCreateImplicitContainer() async throws {
         let workspace = Workspace.get(byName: name)
@@ -278,6 +296,86 @@ final class MoveCommandTest: XCTestCase {
         )
         assertEquals(focus.windowOrNil?.windowId, 1)
     }
+
+    // MARK: - Carousel leave
+
+    func testMoveCarouselLeaveEscapesToSiblingOutsideCarousel() async throws {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        var carousel: TilingContainer!
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            carousel = TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1)
+        }
+        carousel.layout = .carousel
+        carousel.carouselDirection = .l
+        carousel.apply {
+            assertEquals(TestWindow.new(id: 2, parent: $0).focusWindow(), true)
+            TestWindow.new(id: 3, parent: $0)
+        }
+
+        let result = try await parseCommand("move --on-carousel leave left").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode, 0)
+        assertEquals(
+            workspace.rootTilingContainer.layoutDescription,
+            .h_tiles([
+                .window(1),
+                .window(2),
+                .l_carousel([
+                    .window(3),
+                ]),
+            ]),
+        )
+    }
+
+    func testMoveCarouselLeaveEscapesFromDiagonalVariant() async throws {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        var carousel: TilingContainer!
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            carousel = TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1)
+        }
+        carousel.layout = .carousel
+        carousel.carouselDirection = .tl
+        carousel.apply {
+            assertEquals(TestWindow.new(id: 2, parent: $0).focusWindow(), true)
+            TestWindow.new(id: 3, parent: $0)
+        }
+
+        let result = try await parseCommand("move --on-carousel leave left").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode, 0)
+        assertEquals(
+            workspace.rootTilingContainer.layoutDescription,
+            .h_tiles([
+                .window(1),
+                .window(2),
+                .tl_carousel([
+                    .window(3),
+                ]),
+            ]),
+        )
+    }
+
+    func testMoveCarouselLeaveFallsBackToBoundaryAction() async throws {
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .l
+        workspace.rootTilingContainer.apply {
+            assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
+            TestWindow.new(id: 2, parent: $0)
+        }
+
+        let result = try await parseCommand("move --on-carousel leave --boundaries-action fail left").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        assertEquals(result.exitCode, 1)
+        assertEquals(
+            workspace.rootTilingContainer.layoutDescription,
+            .l_carousel([
+                .window(1),
+                .window(2),
+            ]),
+        )
+    }
 }
 
 extension TreeNode {
@@ -299,6 +397,17 @@ extension TreeNode {
                         container.orientation == .h
                             ? .h_accordion(container.children.map(\.layoutDescription))
                             : .v_accordion(container.children.map(\.layoutDescription))
+                    case .carousel:
+                        switch container.carouselDirection {
+                            case .l: .l_carousel(container.children.map(\.layoutDescription))
+                            case .r: .r_carousel(container.children.map(\.layoutDescription))
+                            case .t: .t_carousel(container.children.map(\.layoutDescription))
+                            case .b: .b_carousel(container.children.map(\.layoutDescription))
+                            case .tl: .tl_carousel(container.children.map(\.layoutDescription))
+                            case .tr: .tr_carousel(container.children.map(\.layoutDescription))
+                            case .bl: .bl_carousel(container.children.map(\.layoutDescription))
+                            case .br: .br_carousel(container.children.map(\.layoutDescription))
+                        }
                 }
         }
     }
@@ -310,6 +419,14 @@ enum LayoutDescription: Equatable {
     case v_tiles([LayoutDescription])
     case h_accordion([LayoutDescription])
     case v_accordion([LayoutDescription])
+    case l_carousel([LayoutDescription])
+    case r_carousel([LayoutDescription])
+    case t_carousel([LayoutDescription])
+    case b_carousel([LayoutDescription])
+    case tl_carousel([LayoutDescription])
+    case tr_carousel([LayoutDescription])
+    case bl_carousel([LayoutDescription])
+    case br_carousel([LayoutDescription])
     case window(UInt32)
     case macosPopupWindowsContainer
     case macosMinimized

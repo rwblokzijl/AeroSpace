@@ -106,13 +106,16 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "enable-normalization-flatten-containers": Parser(\.enableNormalizationFlattenContainers, parseBool),
     "enable-normalization-opposite-orientation-for-nested-containers": Parser(\.enableNormalizationOppositeOrientationForNestedContainers, parseBool),
 
-    "default-root-container-layout": Parser(\.defaultRootContainerLayout, parseLayout),
+    "default-root-container-layout": Parser(\.defaultRootContainerLayout, skipParsing(Config().defaultRootContainerLayout)),
+    "default-root-container-carousel-direction": Parser(\.defaultRootContainerCarouselDirection, parseDefaultRootContainerCarouselDirection),
     "default-root-container-orientation": Parser(\.defaultRootContainerOrientation, parseDefaultContainerOrientation),
-
     "start-at-login": Parser(\.startAtLogin, parseBool),
     "auto-reload-config": Parser(\.autoReloadConfig, parseBool),
     "automatically-unhide-macos-hidden-apps": Parser(\.automaticallyUnhideMacosHiddenApps, parseBool),
     "accordion-padding": Parser(\.accordionPadding, parseInt),
+    "carousel-padding": Parser(\.carouselPadding, parseInt),
+    "carousel-padding-horizontal": Parser(\.carouselPaddingHorizontal, parseInt),
+    "carousel-padding-vertical": Parser(\.carouselPaddingVertical, parseInt),
     persistentWorkspacesKey: Parser(\.persistentWorkspaces, parsePersistentWorkspaces),
     "exec-on-workspace-change": Parser(\.execOnWorkspaceChange, parseArrayOfStrings),
     "ignore-focus-from": Parser(\.ignoreFocusFrom, parseIgnoreFocusFrom),
@@ -187,6 +190,15 @@ func parseCommandOrCommands(_ raw: TOMLValueConvertible) -> Parsed<[any Command]
 
     var config = rawTable.parseTable(Config(), configParser, .emptyRoot, &errors)
 
+    populateDefaultRootContainerLayout(rawTable: rawTable, config: &config, errors: &errors)
+
+    if rawTable["carousel-padding-horizontal"] == nil {
+        config.carouselPaddingHorizontal = config.carouselPadding
+    }
+    if rawTable["carousel-padding-vertical"] == nil {
+        config.carouselPaddingVertical = config.carouselPadding
+    }
+
     if let mapping = rawTable[keyMappingConfigRootKey].flatMap({ parseKeyMapping($0, .rootKey(keyMappingConfigRootKey), &errors) }) {
         config.keyMapping = mapping
     }
@@ -229,6 +241,27 @@ func parseCommandOrCommands(_ raw: TOMLValueConvertible) -> Parsed<[any Command]
         }
     }
     return (config, errors)
+}
+
+private func populateDefaultRootContainerLayout(
+    rawTable: TOMLTable,
+    config: inout Config,
+    errors: inout [TomlParseError],
+) {
+    guard let rawDefaultRootLayout = rawTable["default-root-container-layout"] else { return }
+    let backtrace = TomlBacktrace.rootKey("default-root-container-layout")
+    guard let parsed = parseDefaultRootContainerLayout(
+        rawDefaultRootLayout,
+        backtrace,
+        &errors
+    ) else { return }
+
+    config.defaultRootContainerLayout = parsed.layout
+    let layoutIsGenericCarousel = rawDefaultRootLayout.string == Layout.carousel.rawValue
+    let hasExplicitCarouselDirection = rawTable["default-root-container-carousel-direction"] != nil
+    if layoutIsGenericCarousel && hasExplicitCarouselDirection { return }
+
+    config.defaultRootContainerCarouselDirection = parsed.carouselDirection
 }
 
 func parseIndentForNestedContainersWithTheSameOrientation(
@@ -304,9 +337,18 @@ private func parseStartupRootContainerLayout(_ raw: TOMLValueConvertible, _ back
         .map { _ in () }
 }
 
-private func parseLayout(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<Layout> {
+private func parseDefaultRootContainerLayout(
+    _ raw: TOMLValueConvertible,
+    _ backtrace: TomlBacktrace,
+    _ errors: inout [TomlParseError],
+) -> (layout: Layout, carouselDirection: CarouselDirection)? {
     parseString(raw, backtrace)
-        .flatMap { $0.parseLayout().orFailure(.semantic(backtrace, "Can't parse layout '\($0)'")) }
+        .flatMap { layoutString in
+            return layoutString
+                .parseLayoutAndCarouselDirection()
+                .orFailure(.semantic(backtrace, "Can't parse layout '\(layoutString)'"))
+        }
+        .getOrNil(appendErrorTo: &errors)
 }
 
 private func skipParsing<T: Sendable>(_ value: T) -> @Sendable (_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<T> {
@@ -338,6 +380,13 @@ private func parseDefaultContainerOrientation(_ raw: TOMLValueConvertible, _ bac
     parseString(raw, backtrace).flatMap {
         DefaultContainerOrientation(rawValue: $0)
             .orFailure(.semantic(backtrace, "Can't parse default container orientation '\($0)'"))
+    }
+}
+
+private func parseDefaultRootContainerCarouselDirection(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<CarouselDirection> {
+    parseString(raw, backtrace).flatMap {
+        CarouselDirection(rawValue: $0)
+            .orFailure(.semantic(backtrace, "Can't parse default root container carousel direction '\($0)'"))
     }
 }
 

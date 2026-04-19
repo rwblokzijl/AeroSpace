@@ -117,6 +117,28 @@ open class TreeNode: Equatable, AeroAny {
         return iterator.next() ?? children.last
     }
 
+    @MainActor
+    func rotateChildren(by steps: Int) {
+        let count = _children.count
+        guard count > 1 else { return }
+        let normalized = ((steps % count) + count) % count
+        guard normalized != 0 else { return }
+        _children = Array(_children.suffix(normalized)) + _children.dropLast(normalized)
+    }
+
+    @MainActor
+    func moveChildToLast(_ child: TreeNode) {
+        guard let index = _children.firstIndex(of: child), index != _children.indices.last else { return }
+        _children.remove(at: index)
+        _children.append(child)
+    }
+
+    @MainActor
+    func rotateChildToLast(_ child: TreeNode) {
+        guard let index = _children.firstIndex(of: child), index != _children.indices.last else { return }
+        rotateChildren(by: _children.count - 1 - index)
+    }
+
     @discardableResult
     func unbindFromParent() -> BindingData {
         unbindIfBound() ?? dieT("\(self) is already unbound. The stacktrace where it was unbound:\n\(unboundStacktrace ?? "nil")")

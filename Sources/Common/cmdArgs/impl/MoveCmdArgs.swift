@@ -9,6 +9,7 @@ public struct MoveCmdArgs: CmdArgs {
             "--window-id": optionalWindowIdFlag(),
             "--boundaries": SubArgParser(\.rawBoundaries, upcastSubArgParserFun(parseBoundaries)),
             "--boundaries-action": SubArgParser(\.rawBoundariesAction, upcastSubArgParserFun(parseBoundariesAction)),
+            "--on-carousel": SubArgParser(\.rawOnCarousel, upcastSubArgParserFun(parseOnCarousel)),
         ],
         posArgs: [newArgParser(\.direction, parseCardinalDirectionArg, mandatoryArgPlaceholder: CardinalDirection.unionLiteral)],
     )
@@ -16,6 +17,7 @@ public struct MoveCmdArgs: CmdArgs {
     public var direction: Lateinit<CardinalDirection> = .uninitialized
     public var rawBoundaries: Boundaries? = nil
     public var rawBoundariesAction: WhenBoundariesCrossed? = nil
+    public var rawOnCarousel: OnCarousel? = nil
 
     public init(rawArgs: [String], _ direction: CardinalDirection) {
         self.commonState = .init(rawArgs.slice)
@@ -32,11 +34,17 @@ public struct MoveCmdArgs: CmdArgs {
         case fail = "fail"
         case createImplicitContainer = "create-implicit-container"
     }
+
+    public enum OnCarousel: String, CaseIterable, Equatable, Sendable {
+        case rotate
+        case leave
+    }
 }
 
 extension MoveCmdArgs {
     public var boundaries: Boundaries { rawBoundaries ?? .workspace }
     public var boundariesAction: WhenBoundariesCrossed { rawBoundariesAction ?? .createImplicitContainer }
+    public var onCarousel: OnCarousel { rawOnCarousel ?? .leave }
 }
 
 public func parseMoveCmdArgs(_ args: StrArrSlice) -> ParsedCmd<MoveCmdArgs> {
@@ -55,6 +63,14 @@ private func parseBoundariesAction(i: SubArgParserInput) -> ParsedCliArgs<MoveCm
     if let arg = i.nonFlagArgOrNil() {
         return .init(parseEnum(arg, MoveCmdArgs.WhenBoundariesCrossed.self), advanceBy: 1)
     } else {
-        return .fail("<action> is mandatory", advanceBy: 0)
+        return .fail("<carousel-action> is mandatory", advanceBy: 0)
+    }
+}
+
+private func parseOnCarousel(i: SubArgParserInput) -> ParsedCliArgs<MoveCmdArgs.OnCarousel> {
+    if let arg = i.nonFlagArgOrNil() {
+        return .init(parseEnum(arg, MoveCmdArgs.OnCarousel.self), advanceBy: 1)
+    } else {
+        return .fail("<carousel-action> is mandatory", advanceBy: 0)
     }
 }
