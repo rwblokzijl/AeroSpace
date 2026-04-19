@@ -21,6 +21,12 @@ struct MoveCommand: Command {
         switch currentWindow.windowParentCases {
             case .unbound: return .fail
             case .tilingContainer(let parent):
+                if parent.layout == .carousel,
+                   parent.carouselRotationDirection(for: direction) != nil,
+                   args.onCarousel == .leave
+                {
+                    return moveOut(tilingWindow: currentWindow, direction: direction, io, args, env)
+                }
                 guard let indexOfCurrent = currentWindow.ownIndex else { return .fail(io.err(bugPrompt())) }
                 let indexOfSiblingTarget = indexOfCurrent + direction.focusOffset
                 if parent.orientation == direction.orientation && parent.children.indices.contains(indexOfSiblingTarget) {

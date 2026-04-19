@@ -42,21 +42,55 @@ struct LayoutCommand: Command {
         }
         switch targetDescription {
             case .h_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, node: node)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .v_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, node: node)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, node: node)
             case .h_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, node: node)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .v_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, node: node)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, node: node)
             case .accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, node: node)
+                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, node: node)
             case .tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, node: node)
+                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, node: node)
+            case .carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, node: node)
+            case .l_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, node: node)
+            case .r_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, node: node)
+            case .t_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, node: node)
+            case .b_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, node: node)
+            case .tl_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
+            case .tr_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
+            case .bl_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
+            case .br_carousel:
+                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, node: node)
             case .horizontal:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, node: node)
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .vertical:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, node: node)
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, node: node)
+            case .left:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, node: node)
+            case .right:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, node: node)
+            case .top:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, node: node)
+            case .bottom:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, node: node)
+            case .topLeft:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
+            case .topRight:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
+            case .bottomLeft:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
+            case .bottomRight:
+                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, node: node)
             case .tiling:
                 guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
                 switch node {
@@ -86,16 +120,30 @@ struct LayoutCommand: Command {
     _ io: CmdIo,
     targetLayout: Layout?,
     targetOrientation: Orientation?,
+    targetCarouselDirection: CarouselDirection?,
     node: ConventionalWindowParentCases,
 ) -> BinaryExitCode {
     switch node {
         case .floatingWindowsContainer:
             return .fail(io.err("The window is non-tiling"))
         case .tilingContainer(let parent):
-            let targetOrientation = targetOrientation ?? parent.orientation
+            if targetLayout == nil, targetOrientation != nil, parent.layout == .carousel {
+                return .fail(io.err("Carousel layout doesn't support 'horizontal' or 'vertical'. Use an explicit '*_carousel' layout"))
+            }
+            if targetLayout == nil, targetCarouselDirection != nil, parent.layout != .carousel {
+                return .fail(io.err("Carousel direction can only be changed for carousel layout. Use 'layout carousel' or an explicit '*_carousel' layout"))
+            }
             let targetLayout = targetLayout ?? parent.layout
+            let targetOrientation = targetOrientation ?? parent.orientation
+            let targetCarouselDirection = targetCarouselDirection ?? parent.carouselDirection
             parent.layout = targetLayout
-            parent.changeOrientation(targetOrientation)
+            parent.carouselDirection = targetCarouselDirection
+            switch targetLayout {
+                case .tiles, .accordion:
+                    parent.changeOrientation(targetOrientation)
+                case .carousel:
+                    break
+            }
             return .succ
     }
 }
@@ -105,8 +153,25 @@ extension ConventionalWindowParentCases {
         return switch layout {
             case .accordion:   tilingContainerOrNil?.layout == .accordion
             case .tiles:       tilingContainerOrNil?.layout == .tiles
+            case .carousel:    tilingContainerOrNil?.layout == .carousel
+            case .l_carousel:  tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .l } == true
+            case .r_carousel:  tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .r } == true
+            case .t_carousel:  tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .t } == true
+            case .b_carousel:  tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .b } == true
+            case .tl_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .tl } == true
+            case .tr_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .tr } == true
+            case .bl_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .bl } == true
+            case .br_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .br } == true
             case .horizontal:  tilingContainerOrNil?.orientation == .h
             case .vertical:    tilingContainerOrNil?.orientation == .v
+            case .left:        tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .l } == true
+            case .right:       tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .r } == true
+            case .top:         tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .t } == true
+            case .bottom:      tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .b } == true
+            case .topLeft:     tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .tl } == true
+            case .topRight:    tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .tr } == true
+            case .bottomLeft:  tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .bl } == true
+            case .bottomRight: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .br } == true
             case .h_accordion: tilingContainerOrNil.map { $0.layout == .accordion && $0.orientation == .h } == true
             case .v_accordion: tilingContainerOrNil.map { $0.layout == .accordion && $0.orientation == .v } == true
             case .h_tiles:     tilingContainerOrNil.map { $0.layout == .tiles && $0.orientation == .h } == true

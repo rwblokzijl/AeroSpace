@@ -25,9 +25,19 @@ enable-normalization-opposite-orientation-for-nested-containers = true
 # The 'accordion-padding' specifies the size of accordion padding
 # You can set 0 to disable the padding feature
 accordion-padding = 30
+# The 'carousel-padding-horizontal' and 'carousel-padding-vertical' specify how much
+# of the covered windows remains visible along each axis.
+# 'carousel-padding' remains as a shared fallback for both axes.
+carousel-padding = 30
+carousel-padding-horizontal = 30
+carousel-padding-vertical = 30
 
-# Possible values: tiles|accordion
+# Possible values: tiles|accordion|carousel|l_carousel|r_carousel|t_carousel|b_carousel|tl_carousel|tr_carousel|bl_carousel|br_carousel
 default-root-container-layout = 'tiles'
+
+# Used when default-root-container-layout is 'carousel'
+# Possible values: l|r|t|b|tl|tr|bl|br
+default-root-container-carousel-direction = 'l'
 
 # Possible values: horizontal|vertical|auto
 # 'auto' means: wide monitor (anything wider than high) gets horizontal orientation,
@@ -116,6 +126,9 @@ gaps.outer.right =      0
     # See: https://nikitabobko.github.io/AeroSpace/commands#layout
     alt-slash = 'layout tiles horizontal vertical'
     alt-comma = 'layout accordion horizontal vertical'
+    alt-period = 'layout carousel'
+    alt-leftSquareBracket = 'layout left top-left top top-right right bottom-right bottom bottom-left'
+    alt-rightSquareBracket = 'layout left bottom-left bottom bottom-right right top-right top top-left'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#focus
     alt-h = 'focus left'

@@ -51,6 +51,7 @@ let focus_help_generated = """
     USAGE: focus [-h|--help] [--ignore-floating] [--wrap-around]
                  [--boundaries <boundary>] [--boundaries-action <action>]
                  [--fail-if-fullscreen] [--fail-if-macos-native-fullscreen]
+                 [--on-carousel <carousel-action>]
                  (left|down|up|right)
        OR: focus [-h|--help] [--ignore-floating] [--wrap-around]
                  [--boundaries <boundary>] [--boundaries-action <action>]
@@ -130,7 +131,8 @@ let move_workspace_to_monitor_help_generated = """
     """
 let move_help_generated = """
     USAGE: move [-h|--help] [--window-id <window-id>] [--boundaries <boundary>]
-                [--boundaries-action <boundary-action>] [--fail-if-fullscreen]
+                [--boundaries-action <boundary-action>] [--on-carousel <carousel-action>]
+                [--fail-if-fullscreen]
                 [--fail-if-macos-native-fullscreen] (left|down|up|right)
     """
 let reload_config_help_generated = """

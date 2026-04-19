@@ -264,6 +264,80 @@ final class ConfigTest: XCTestCase {
         }
     }
 
+    func testParseCarouselLayouts() {
+        let command = parseCommand("layout carousel l_carousel r_carousel t_carousel b_carousel tl_carousel tr_carousel bl_carousel br_carousel left right top bottom top-left top-right bottom-left bottom-right").cmdOrNil
+        XCTAssertTrue(command is LayoutCommand)
+        assertEquals(
+            (command as! LayoutCommand).args.toggleBetween.val,
+            [.carousel, .l_carousel, .r_carousel, .t_carousel, .b_carousel, .tl_carousel, .tr_carousel, .bl_carousel, .br_carousel, .left, .right, .top, .bottom, .topLeft, .topRight, .bottomLeft, .bottomRight],
+        )
+    }
+
+    func testParseCarouselConfig() {
+        let (config, errors) = parseConfig(
+            """
+            default-root-container-layout = 'tl_carousel'
+            carousel-padding = 42
+            carousel-padding-horizontal = 48
+            carousel-padding-vertical = 7
+            """,
+        )
+        assertEquals(errors.descriptions, [])
+        assertEquals(config.defaultRootContainerLayout, .carousel)
+        assertEquals(config.defaultRootContainerCarouselDirection, .tl)
+        assertEquals(config.carouselPadding, 42)
+        assertEquals(config.carouselPaddingHorizontal, 48)
+        assertEquals(config.carouselPaddingVertical, 7)
+    }
+
+    func testCarouselAxisPaddingFallsBackToSharedPadding() {
+        let (config, errors) = parseConfig(
+            """
+            carousel-padding = 42
+            """,
+        )
+        assertEquals(errors.descriptions, [])
+        assertEquals(config.carouselPadding, 42)
+        assertEquals(config.carouselPaddingHorizontal, 42)
+        assertEquals(config.carouselPaddingVertical, 42)
+    }
+
+    func testCarouselAxisPaddingAllowsPartialOverrides() {
+        let (config, errors) = parseConfig(
+            """
+            carousel-padding = 42
+            carousel-padding-horizontal = 48
+            """,
+        )
+        assertEquals(errors.descriptions, [])
+        assertEquals(config.carouselPadding, 42)
+        assertEquals(config.carouselPaddingHorizontal, 48)
+        assertEquals(config.carouselPaddingVertical, 42)
+
+        let (otherConfig, otherErrors) = parseConfig(
+            """
+            carousel-padding = 42
+            carousel-padding-vertical = 7
+            """,
+        )
+        assertEquals(otherErrors.descriptions, [])
+        assertEquals(otherConfig.carouselPadding, 42)
+        assertEquals(otherConfig.carouselPaddingHorizontal, 42)
+        assertEquals(otherConfig.carouselPaddingVertical, 7)
+    }
+
+    func testDefaultRootContainerLayoutAllowsGenericCarousel() {
+        let (config, errors) = parseConfig(
+            """
+            default-root-container-layout = 'carousel'
+            default-root-container-carousel-direction = 'tr'
+            """,
+        )
+        assertEquals(errors.descriptions, [])
+        assertEquals(config.defaultRootContainerLayout, .carousel)
+        assertEquals(config.defaultRootContainerCarouselDirection, .tr)
+    }
+
     func testSplitCommandAndFlattenContainersNormalization() {
         let errors = parseConfig(
             """

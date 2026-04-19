@@ -12,6 +12,7 @@ include::util/man-attributes.adoc[]
 aerospace focus [-h|--help] [--ignore-floating] [--wrap-around]
                 [--boundaries <boundary>] [--boundaries-action <action>]
                 [--fail-if-fullscreen] [--fail-if-macos-native-fullscreen]
+                [--on-carousel <carousel-action>]
                 (left|down|up|right)
 aerospace focus [-h|--help] [--ignore-floating] [--wrap-around]
                 [--boundaries <boundary>] [--boundaries-action <action>]
@@ -50,6 +51,15 @@ The default is: `workspace`
 Defines the behavior when requested to cross the `<boundary>`. +
 `<action>` possible values: `(stop|fail|wrap-around-the-workspace|wrap-around-all-monitors)`. +
 The default is: `stop`
+
+--on-carousel <carousel-action>::
+Defines how directional focus behaves when it encounters a carousel container. +
+`<carousel-action>` possible values: `(rotate|leave)`. +
+`rotate` traverses within the carousel and updates the visible stack order as it cycles. +
+`leave` ignores the carousel as a focus target and continues searching outside it. If no outside target exists, the normal boundary behavior applies. +
+The default is: `rotate` +
++
+Examples: `focus left --on-carousel rotate` keeps traversal inside a matching carousel, while `focus left --on-carousel leave` tries to escape the carousel before boundary handling applies.
 
 --wrap-around::
 An alias for `--boundaries-action wrap-around-the-workspace`.

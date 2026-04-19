@@ -21,6 +21,24 @@ aerospace layout [-h|--help] [--window-id <window-id>|--workspace <workspace>]
 // tag::body[]
 {manpurpose}
 
+If several arguments are supplied then finds the first argument that doesn't describe the currently active layout, and applies the layout.
+
+* Change both tiling layout and orientation in one go: `h_tiles|v_tiles|h_accordion|v_accordion`
+* Change tiling layout but preserve orientation or direction: `tiles|accordion|carousel`
+* Switch to a specific carousel variant: `l_carousel|r_carousel|t_carousel|b_carousel|tl_carousel|tr_carousel|bl_carousel|br_carousel`
+* Change orientation but preserve layout: `horizontal|vertical` (only for `tiles` and `accordion`)
+* Change carousel direction but preserve layout: `left|right|top|bottom|top-left|top-right|bottom-left|bottom-right` (only for `carousel`)
+* Toggle floating/tiling mode: `tiling|floating`
+* Toggle sticky mode (floating window visible on all workspaces): `sticky`
+
+Carousel variants expose a specific edge or corner of the windows behind the frontmost one:
+
+image::assets/carousel-layout-reference.png[,720,align="center"]
+
+This is especially useful for applications whose sidebars or top bars already contain most of the overview information, such as chat apps, inboxes, browsers, or editors with side panels:
+
+image::assets/chat-carousel-example.png[,1000,align="center"]
+
 // =========================================================== Options
 include::./util/conditional-options-header.adoc[]
 
@@ -64,6 +82,15 @@ include::./util/conditional-examples-header.adoc[]
 
 * Toggle between `tiles` and `accordion` layouts (order of args doesn't matter): +
 `aerospace layout tiles accordion`
+
+* Switch to `carousel` layout while preserving the current carousel direction, or falling back to the default carousel direction if needed: +
+`aerospace layout carousel`
+
+* Switch to the top-left carousel layout: +
+`aerospace layout tl_carousel`
+
+* Change only the direction of the current carousel layout: +
+`aerospace layout top-right`
 
 * Switch to `tiles` layout. Toggle the layout orientation if already in `tiles` layout: +
 `aerospace layout tiles horizontal vertical`

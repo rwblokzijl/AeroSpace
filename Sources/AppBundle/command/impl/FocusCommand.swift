@@ -24,13 +24,22 @@ struct FocusCommand: Command {
 
         switch args.target {
             case .direction(let direction):
-                let window = target.windowOrNil
-                if let (parent, ownIndex) = window?.closestParent(hasChildrenInDirection: direction, withLayout: nil) {
-                    guard let windowToFocus = parent.children[ownIndex + direction.focusOffset]
-                        .findLeafWindowRecursive(snappedTo: direction.opposite) else { return .fail(io.err(bugPrompt())) }
-                    return .from(bool: windowToFocus.focusWindow())
-                } else {
+                guard let window = target.windowOrNil else {
                     return hitWorkspaceBoundaries(target, io, args, direction)
+                }
+                switch window.resolveDirectionalFocusAction(in: direction, onCarousel: args.onCarousel) {
+                    case .some(.focus(let windowToFocus)):
+                        return .from(bool: windowToFocus.focusWindow())
+                    case .some(.rotateCarousel(let parent, let ownIndex, let rotationDirection)):
+                        let normalizeSteps = parent.children.count - 1 - ownIndex
+                        parent.rotateChildren(by: normalizeSteps)
+                        parent.rotateChildren(by: rotationDirection == .forward ? 1 : -1)
+                        guard let targetChild = parent.children.last,
+                              let windowToFocus = targetChild.findLeafWindowRecursive(snappedTo: direction.opposite)
+                        else { return .fail(io.err(bugPrompt())) }
+                        return .from(bool: windowToFocus.focusWindow())
+                    case nil:
+                        return hitWorkspaceBoundaries(target, io, args, direction)
                 }
             case .windowId(let windowId):
                 if let windowToFocus = Window.get(byId: windowId) {
@@ -122,6 +131,41 @@ struct FocusCommand: Command {
     return .from(bool: windowToFocus.focusWindow())
 }
 
+private enum DirectionalFocusAction {
+    case focus(Window)
+    case rotateCarousel(TilingContainer, Int, CarouselRotationDirection)
+}
+
+private extension TreeNode {
+    @MainActor
+    func resolveDirectionalFocusAction(
+        in direction: CardinalDirection,
+        onCarousel: FocusCmdArgs.OnCarousel,
+    ) -> DirectionalFocusAction? {
+        guard let parent = parent as? TilingContainer, let ownIndex = ownIndex else { return nil }
+        let carouselConsumesDirection = onCarousel == .rotate
+
+        if parent.layout == .carousel,
+           carouselConsumesDirection,
+           let rotationDirection = parent.carouselRotationDirection(for: direction),
+           parent.children.count > 1
+        {
+            return .rotateCarousel(parent, ownIndex, rotationDirection)
+        }
+
+        if parent.layout != .carousel,
+           parent.orientation == direction.orientation,
+           parent.children.indices.contains(ownIndex + direction.focusOffset),
+           let windowToFocus = parent.children[ownIndex + direction.focusOffset]
+            .findLeafWindowRecursive(snappedTo: direction.opposite)
+        {
+            return .focus(windowToFocus)
+        }
+
+        return parent.resolveDirectionalFocusAction(in: direction, onCarousel: onCarousel)
+    }
+}
+
 @MainActor private func makeFloatingWindowsSeenAsTiling(workspace: Workspace) async -> [FloatingWindowData] {
     let mruBefore = workspace.mostRecentWindowRecursive
     defer {
@@ -146,6 +190,10 @@ struct FocusCommand: Command {
                         ? target.ownIndex.orDie() + 1
                         : target.ownIndex.orDie()
                 case .accordion:
+                    center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
+                        ? tilingParent.children.count
+                        : 0
+                case .carousel:
                     center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
                         ? tilingParent.children.count
                         : 0
