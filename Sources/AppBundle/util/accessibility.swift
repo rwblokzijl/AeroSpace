@@ -261,9 +261,10 @@ enum Ax {
         key: kAXWindowsAttribute,
         getter: { ($0 as? NSArray)?.compactMap(windowOrNil).map { ($0.windowId, $0.ax.cast) } ?? [] },
     )
-    static let focusedWindowAttr = ReadableAttrImpl<WindowIdAndAxUiElementMock>(
+    static let focusedWindowAttr = WritableAttrImpl<WindowIdAndAxUiElementMock>(
         key: kAXFocusedWindowAttribute,
         getter: windowOrNil,
+        setter: { $0.ax.cast as CFTypeRef },
     )
     //static let mainWindowAttr = ReadableAttrImpl<AXUIElement>(
     //    key: kAXMainWindowAttribute,
