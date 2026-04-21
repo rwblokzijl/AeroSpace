@@ -662,6 +662,67 @@ That script combines all of the above and is the fastest way to see whether we h
 - a native window-selection bug
 - or a keyboard-focus/UI-element bug
 
+## Fullscreen Testing Protocol
+
+For the native-fullscreen / empty-workspace bug, AeroSpace state alone is not enough to validate a fix.
+
+The earlier bad test method was:
+
+- switch to an empty workspace
+- inspect only:
+  - AeroSpace focused workspace/window
+  - AX focused window / focused UI element
+- conclude the bug was fixed if those looked correct
+
+Why that is insufficient:
+
+- AeroSpace can report the logical workspace/window correctly while macOS still renders or routes the
+  real app/window on another Space
+- AX focus can also look temporarily correct without proving that the new window actually opened on
+  the intended Space
+- especially for native fullscreen, the real failure is often "where macOS rendered the window / which
+  Space owns it", not just "what AeroSpace thinks" or "which AX window is focused"
+
+The correct test method for this bug is:
+
+1. First verify that there is an actual native fullscreen source window.
+   Required check:
+   - `list-windows --all` must show the source window with `window-layout = macos_native_fullscreen`
+
+2. Then switch to a workspace that is truly empty in AeroSpace.
+   Required check:
+   - focused workspace is the target empty workspace
+   - no focused AeroSpace window
+
+3. Then verify the native empty-workspace handoff.
+   Required checks:
+   - inspect `frontmost app`
+   - inspect `AXFocusedWindow`
+   - inspect `AXFocusedUIElement`
+   - confirm that macOS no longer reports the old fullscreen Brave window as the active native target
+
+4. Only then create the new window.
+   For this bug, prefer a command that actually creates a new window, not just a generic app activate.
+
+5. Then validate the actual location of the new window, not only the logical workspace assignment.
+   Required checks:
+   - the newly created window id
+   - the workspace AeroSpace assigned to it
+   - the frontmost app / AX focused window / AX focused UI element
+   - and a real macOS-visible signal that the window is on the intended Space
+
+For live testing on this machine, the best practical macOS-visible signal is:
+
+- whether the user actually remains on the intended workspace after window creation
+- whether the new window is visibly present there
+- whether the original fullscreen Space did not steal the session back
+
+In short:
+
+- wrong test: "AeroSpace says workspace 3 and AX says Brave, therefore fixed"
+- right test: "the source window was truly native fullscreen, the empty workspace truly detached from
+  that fullscreen context, and the newly created window actually appeared on the intended Space"
+
 ## Short Conclusions
 
 - `raise` is about stacking, not real focus

@@ -30,13 +30,68 @@ struct MoveNodeToWorkspaceCommand: Command {
 
 @MainActor
 func moveWindowToWorkspace(_ window: Window, _ targetWorkspace: Workspace, _ io: CmdIo, focusFollowsWindow: Bool, failIfNoop: Bool, index: Int = INDEX_BIND_LAST) -> Bool {
+    emitFocusDebugLog(
+        "move-window-to-workspace-start",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "sourceWorkspace": window.nodeWorkspace?.name,
+                "targetWorkspace": targetWorkspace.name,
+                "focusFollowsWindow": String(focusFollowsWindow),
+                "isFloating": String(window.isFloating),
+                "targetIndex": String(index),
+                "layoutReason": String(describing: window.layoutReason),
+            ]
+        ),
+    )
     if window.nodeWorkspace == targetWorkspace {
+        emitFocusDebugLog(
+            "move-window-to-workspace-noop",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+                [
+                    "workspace": targetWorkspace.name,
+                ]
+            ),
+        )
         if !failIfNoop {
             io.err("Window '\(window.windowId)' already belongs to workspace '\(targetWorkspace.name)'. Tip: use --fail-if-noop to exit with non-zero code")
         }
         return !failIfNoop
     }
     let targetContainer: NonLeafTreeNodeObject = window.isFloating ? targetWorkspace : targetWorkspace.rootTilingContainer
+    emitFocusDebugLog(
+        "move-window-to-workspace-bind",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "targetWorkspace": targetWorkspace.name,
+                "targetParentKind": String(describing: targetContainer.kind),
+                "targetIndex": String(index),
+            ]
+        ),
+    )
     window.bind(to: targetContainer, adaptiveWeight: WEIGHT_AUTO, index: index)
-    return focusFollowsWindow ? window.focusWindow() : true
+    emitFocusDebugLog(
+        "move-window-to-workspace-after-bind",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "workspace": window.nodeWorkspace?.name,
+                "layoutReason": String(describing: window.layoutReason),
+            ]
+        ),
+    )
+    let didFocus = focusFollowsWindow ? window.focusWindow() : true
+    emitFocusDebugLog(
+        "move-window-to-workspace-finish",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "workspace": window.nodeWorkspace?.name,
+                "didFocus": String(didFocus),
+            ]
+        ),
+    )
+    return didFocus
 }

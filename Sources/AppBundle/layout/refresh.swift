@@ -128,6 +128,15 @@ private func refresh() async throws {
     }
     for (app, windowIds) in mapping {
         for windowId in windowIds {
+            emitFocusDebugLog(
+                "refresh-register-window",
+                fields: mergeFocusDebugFields(
+                    focusDebugFields(windowId: windowId, appId: app.rawAppBundleId),
+                    [
+                        "frontmostAppBundleId": NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
+                    ]
+                ),
+            )
             try await MacWindow.getOrRegister(windowId: windowId, macApp: app)
         }
     }

@@ -119,9 +119,12 @@ final class MacApp: AbstractApp {
         let privateFocusDecision = privateFocusEnvironment.map(privateCrossMonitorFocusDecision(for:))
         emitFocusDebugLog(
             "native-focus-request",
-            fields: mergeFocusDebugFields(focusDebugFields(windowId: windowId, appId: nsApp.idForDebug), [
-                "decision": privateFocusDecision.map { String(describing: $0) },
-            ]),
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: windowId, appId: nsApp.idForDebug),
+                [
+                    "decision": privateFocusDecision.map { String(describing: $0) },
+                ]
+            ),
         )
 
         func schedulePublicNativeFocus(_ context: String) {

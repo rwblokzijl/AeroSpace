@@ -17,8 +17,30 @@ final class MacWindow: Window {
     @MainActor
     @discardableResult
     static func getOrRegister(windowId: UInt32, macApp: MacApp) async throws -> MacWindow {
-        if let existing = allWindowsMap[windowId] { return existing }
+        if let existing = allWindowsMap[windowId] {
+            emitFocusDebugLog(
+                "window-get-or-register-existing",
+                fields: mergeFocusDebugFields(
+                    focusDebugFields(windowId: windowId, appId: macApp.rawAppBundleId),
+                    [
+                        "workspace": existing.nodeWorkspace?.name,
+                        "layoutReason": String(describing: existing.layoutReason),
+                    ]
+                ),
+            )
+            return existing
+        }
         let rect = try await macApp.getAxRect(windowId)
+        emitFocusDebugLog(
+            "window-get-or-register-new",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: windowId, appId: macApp.rawAppBundleId),
+                [
+                    "focusedWorkspace": focus.workspace.name,
+                    "rect": rect.map { "\($0.topLeftX),\($0.topLeftY),\($0.width),\($0.height)" },
+                ]
+            ),
+        )
         let data = try await unbindAndGetBindingDataForNewWindow(
             windowId,
             macApp,
@@ -32,6 +54,16 @@ final class MacWindow: Window {
         if let existing = allWindowsMap[windowId] { return existing }
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         allWindowsMap[windowId] = window
+        emitFocusDebugLog(
+            "window-registered",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: windowId, appId: macApp.rawAppBundleId),
+                [
+                    "parentKind": String(describing: data.parent.kind),
+                    "workspace": window.nodeWorkspace?.name,
+                ]
+            ),
+        )
 
         try await debugWindowsIfRecording(window)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: window) {
@@ -224,11 +256,26 @@ extension Window {
 @MainActor
 private func unbindAndGetBindingDataForNewWindow(_ windowId: UInt32, _ macApp: MacApp, _ workspace: Workspace, window: Window?) async throws -> BindingData {
     let windowLevel = getWindowLevel(for: windowId)
-    return switch try await macApp.getAxUiElementWindowType(windowId, windowLevel) {
+    let windowType = try await macApp.getAxUiElementWindowType(windowId, windowLevel)
+    let bindingData = switch windowType {
         case .popup: BindingData(parent: macosPopupWindowsContainer, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
         case .dialog: BindingData(parent: workspace, adaptiveWeight: WEIGHT_AUTO, index: INDEX_BIND_LAST)
         case .window: unbindAndGetBindingDataForNewTilingWindow(workspace, window: window)
     }
+    emitFocusDebugLog(
+        "new-window-binding-data",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: windowId, appId: macApp.rawAppBundleId),
+            [
+                "workspace": workspace.name,
+                "windowType": String(describing: windowType),
+                "windowLevel": windowLevel.map(String.init(describing:)),
+                "targetParentKind": String(describing: bindingData.parent.kind),
+                "targetIndex": String(bindingData.index),
+            ]
+        ),
+    )
+    return bindingData
 }
 
 // The function is private because it's unsafe. It leaves the window in unbound state
@@ -237,23 +284,61 @@ private func unbindAndGetBindingDataForNewTilingWindow(_ workspace: Workspace, w
     window?.unbindFromParent() // It's important to unbind to get correct data from below
     let mruWindow = workspace.mostRecentWindowRecursive
     if let mruWindow, let tilingParent = mruWindow.parent as? TilingContainer {
-        return BindingData(
+        let bindingData = BindingData(
             parent: tilingParent,
             adaptiveWeight: WEIGHT_AUTO,
             index: mruWindow.ownIndex.orDie() + 1,
         )
+        emitFocusDebugLog(
+            "new-tiling-window-binding-data",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window?.windowId, appId: window?.app.rawAppBundleId),
+                [
+                    "workspace": workspace.name,
+                    "mruWindowId": String(mruWindow.windowId),
+                    "mruParentKind": String(describing: tilingParent.kind),
+                    "targetParentKind": String(describing: bindingData.parent.kind),
+                    "targetIndex": String(bindingData.index),
+                ]
+            ),
+        )
+        return bindingData
     } else {
-        return BindingData(
+        let bindingData = BindingData(
             parent: workspace.rootTilingContainer,
             adaptiveWeight: WEIGHT_AUTO,
             index: INDEX_BIND_LAST,
         )
+        emitFocusDebugLog(
+            "new-tiling-window-binding-data",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window?.windowId, appId: window?.app.rawAppBundleId),
+                [
+                    "workspace": workspace.name,
+                    "mruWindowId": nil,
+                    "targetParentKind": String(describing: bindingData.parent.kind),
+                    "targetIndex": String(bindingData.index),
+                ]
+            ),
+        )
+        return bindingData
     }
 }
 
 @MainActor
 func tryOnWindowDetected(_ window: Window) async throws {
     guard let parent = window.parent else { return }
+    emitFocusDebugLog(
+        "try-on-window-detected",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "parentKind": String(describing: parent.kind),
+                "workspace": window.nodeWorkspace?.name,
+                "layoutReason": String(describing: window.layoutReason),
+            ]
+        ),
+    )
     switch parent.cases {
         case .tilingContainer, .workspace, .macosMinimizedWindowsContainer,
              .macosFullscreenWindowsContainer, .macosHiddenAppsWindowsContainer:
@@ -265,9 +350,50 @@ func tryOnWindowDetected(_ window: Window) async throws {
 
 @MainActor
 private func onWindowDetected(_ window: Window) async throws {
-    for callback in config.onWindowDetected where try await callback.matches(window) {
+    emitFocusDebugLog(
+        "on-window-detected",
+        fields: mergeFocusDebugFields(
+            focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+            [
+                "workspace": window.nodeWorkspace?.name,
+                "layoutReason": String(describing: window.layoutReason),
+            ]
+        ),
+    )
+    for (index, callback) in config.onWindowDetected.enumerated() {
+        let matched = try await callback.matches(window)
+        emitFocusDebugLog(
+            "on-window-detected-callback-evaluated",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+                [
+                    "callbackIndex": String(index),
+                    "matched": String(matched),
+                    "checkFurtherCallbacks": String(callback.checkFurtherCallbacks),
+                ]
+            ),
+        )
+        guard matched else { continue }
+        emitFocusDebugLog(
+            "on-window-detected-callback-run",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+                [
+                    "callbackIndex": String(index),
+                ]
+            ),
+        )
         _ = try await callback.run.runCmdSeq(.defaultEnv.copy(\.windowId, window.windowId), .emptyStdin)
         if !callback.checkFurtherCallbacks {
+            emitFocusDebugLog(
+                "on-window-detected-callback-stop",
+                fields: mergeFocusDebugFields(
+                    focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+                    [
+                        "callbackIndex": String(index),
+                    ]
+                ),
+            )
             return
         }
     }

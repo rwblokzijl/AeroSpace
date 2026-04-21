@@ -27,6 +27,19 @@ private func _normalizeLayoutReason(workspace: Workspace, windows: [Window]) asy
         let isMacosMinimized = try await (!isMacosFullscreen).andAsync { @MainActor @Sendable in try await window.isMacosMinimized }
         let isMacosWindowOfHiddenApp = !isMacosFullscreen && !isMacosMinimized &&
             !config.automaticallyUnhideMacosHiddenApps && window.macAppUnsafe.nsApp.isHidden
+        emitFocusDebugLog(
+            "normalize-layout-reason-window",
+            fields: mergeFocusDebugFields(
+                focusDebugFields(windowId: window.windowId, appId: window.app.rawAppBundleId),
+                [
+                    "workspace": workspace.name,
+                    "layoutReason": String(describing: window.layoutReason),
+                    "isMacosFullscreen": String(isMacosFullscreen),
+                    "isMacosMinimized": String(isMacosMinimized),
+                    "isHiddenAppWindow": String(isMacosWindowOfHiddenApp),
+                ]
+            ),
+        )
         switch window.layoutReason {
             case .standard:
                 guard let parent = window.parent else { continue }
