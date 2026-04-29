@@ -72,6 +72,10 @@ func runLightSession<T>(
             SecureInputPanel.shared.refresh()
             try await layoutWorkspaces()
             if focusBefore != focusAfter {
+                emitFocusDebugLog(
+                    "run-light-session-native-focus",
+                    fields: focusDebugFields(windowId: focusAfter?.windowId, reason: String(describing: event)),
+                )
                 focusAfter?.nativeFocus() // syncFocusToMacOs
             }
             scheduleRefreshSession(event)
@@ -133,9 +137,19 @@ func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: Unsaf
     let windowId = ax.containingWindowId()
     Task { @MainActor in
         if !TrayMenuModel.shared.isEnabled { return }
-        if consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) != nil {
+        emitFocusDebugLog("ax-event-received", fields: focusDebugFields(windowId: windowId, notification: notif))
+        if let suppression = consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) {
+            emitFocusDebugLog(
+                "ax-event-suppressed",
+                fields: focusDebugFields(
+                    windowId: suppression.windowId,
+                    notification: suppression.notification,
+                    reason: suppression.reason,
+                ),
+            )
             return
         }
+        emitFocusDebugLog("ax-event-scheduled", fields: focusDebugFields(windowId: windowId, notification: notif))
         scheduleRefreshSession(.ax(notif))
     }
 }

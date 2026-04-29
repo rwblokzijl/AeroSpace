@@ -4,6 +4,8 @@ import Foundation
 
 @MainActor public func initAppBundle() {
     Task {
+        handlePrivateCrossMonitorFocusStartupGuard()
+        logPrivateCrossMonitorFocusStartupStatus()
         initTerminationHandler()
         isCli = false
         initServerArgs()
