@@ -95,4 +95,35 @@ final class MacOsEventSuppressionTest: XCTestCase {
             SuppressionMatch(notification: kAXFocusedWindowChangedNotification as String, windowId: 2, reason: "nativeRaise"),
         )
     }
+
+    func testNativeFocusExpectationSuppressesMismatchedObservationForSameApp() {
+        registerSuppressedNativeFocusExpectation(appPid: 42, expectedWindowId: 7, reason: "privateFocus", ttl: 10)
+
+        assertEquals(
+            consumeSuppressedNativeFocusObservation(observedWindowId: 8, appPid: 42),
+            .suppressed(.init(appPid: 42, observedWindowId: 8, expectedWindowId: 7, reason: "privateFocus")),
+        )
+    }
+
+    func testNativeFocusExpectationMatchesAndClearsWhenExpectedWindowArrives() {
+        registerSuppressedNativeFocusExpectation(appPid: 42, expectedWindowId: 7, reason: "privateFocus", ttl: 10)
+
+        assertEquals(
+            consumeSuppressedNativeFocusObservation(observedWindowId: 7, appPid: 42),
+            .matched(.init(appPid: 42, observedWindowId: 7, expectedWindowId: 7, reason: "privateFocus")),
+        )
+        assertEquals(
+            consumeSuppressedNativeFocusObservation(observedWindowId: 8, appPid: 42),
+            .none,
+        )
+    }
+
+    func testNativeFocusExpectationDoesNotSuppressNilObservationWithoutAppContext() {
+        registerSuppressedNativeFocusExpectation(appPid: 42, expectedWindowId: 7, reason: "privateFocus", ttl: 10)
+
+        assertEquals(
+            consumeSuppressedNativeFocusObservation(observedWindowId: nil, appPid: nil),
+            .none,
+        )
+    }
 }
