@@ -84,11 +84,22 @@ final class MacApp: AbstractApp {
     }
 
     func closeAndUnregisterAxWindow(_ windowId: UInt32) {
-        if serverArgs.isReadOnly { return }
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-close-window-skipped-read-only", fields: ["windowId": String(windowId), "app": appDebugId])
+            return
+        }
+        emitTraceDebugLog("native-close-window-request", fields: ["windowId": String(windowId), "app": appDebugId])
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         _ = withWindowAsync(windowId) { [windows] window, job in
             guard let closeButton = window.get(Ax.closeButtonAttr) else { return }
-            if AXUIElementPerformAction(closeButton.cast, kAXPressAction as CFString) == .success {
+            let result = AXUIElementPerformAction(closeButton.cast, kAXPressAction as CFString)
+            emitTraceDebugLog("native-close-window-action", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "result": String(describing: result),
+            ], level: result == .success ? .default : .error)
+            if result == .success {
                 windows.threadGuarded.removeValue(forKey: windowId)
             }
         }
@@ -112,7 +123,10 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor func nativeFocus(_ windowId: UInt32) {
-        if serverArgs.isReadOnly { return }
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-focus-skipped-read-only", fields: ["windowId": String(windowId), "app": nsApp.idForDebug])
+            return
+        }
         MacApp.focusJob?.cancel()
         let targetWindow = Window.get(byId: windowId)
         let privateFocusEnvironment = targetWindow.map(privateCrossMonitorFocusEnvironment(for:))
@@ -143,14 +157,26 @@ final class MacApp: AbstractApp {
                     logicalFields: publicRunFields,
                 )
                 // Raise firstly to make sure that by the time we activate the app, the window would be already on top
-                window.set(Ax.isMainAttr, true)
+                let setMainSuccess = window.set(Ax.isMainAttr, true)
+                emitTraceDebugLog("native-focus-set-main", fields: [
+                    "windowId": String(windowId),
+                    "app": nsApp.idForDebug,
+                    "success": String(setMainSuccess),
+                    "reason": context,
+                ], level: setMainSuccess ? .default : .error)
                 emitDeepFocusSnapshotIfEnabled(
                     stage: "public.after-main",
                     targetWindowId: windowId,
                     targetApp: nsApp,
                     logicalFields: publicRunFields,
                 )
-                AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                let raiseResult = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                emitTraceDebugLog("native-focus-raise", fields: [
+                    "windowId": String(windowId),
+                    "app": nsApp.idForDebug,
+                    "result": String(describing: raiseResult),
+                    "reason": context,
+                ], level: raiseResult == .success ? .default : .error)
                 emitDeepFocusSnapshotIfEnabled(
                     stage: "public.after-raise",
                     targetWindowId: windowId,
@@ -158,6 +184,11 @@ final class MacApp: AbstractApp {
                     logicalFields: publicRunFields,
                 )
                 nsApp.activate(options: .activateIgnoringOtherApps)
+                emitTraceDebugLog("native-focus-activate", fields: [
+                    "windowId": String(windowId),
+                    "app": nsApp.idForDebug,
+                    "reason": context,
+                ])
                 emitDeepFocusSnapshotIfEnabled(
                     stage: "public.after-activate",
                     targetWindowId: windowId,
@@ -223,7 +254,13 @@ final class MacApp: AbstractApp {
                     targetApp: nsApp,
                     logicalFields: privateRunFields,
                 )
-                window.set(Ax.isMainAttr, true)
+                let setMainSuccess = window.set(Ax.isMainAttr, true)
+                emitTraceDebugLog("native-focus-set-main", fields: [
+                    "windowId": String(windowId),
+                    "app": nsApp.idForDebug,
+                    "success": String(setMainSuccess),
+                    "reason": "privateFocus",
+                ], level: setMainSuccess ? .default : .error)
                 emitDeepFocusSnapshotIfEnabled(
                     stage: "private.after-main",
                     targetWindowId: windowId,
@@ -256,7 +293,13 @@ final class MacApp: AbstractApp {
                         targetApp: nsApp,
                         logicalFields: privateRunFields,
                     )
-                    AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                    let raiseResult = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                    emitTraceDebugLog("native-focus-raise", fields: [
+                        "windowId": String(windowId),
+                        "app": nsApp.idForDebug,
+                        "result": String(describing: raiseResult),
+                        "reason": "private-fallback",
+                    ], level: raiseResult == .success ? .default : .error)
                     emitDeepFocusSnapshotIfEnabled(
                         stage: "private-fallback.after-raise",
                         targetWindowId: windowId,
@@ -264,6 +307,11 @@ final class MacApp: AbstractApp {
                         logicalFields: privateRunFields,
                     )
                     nsApp.activate(options: .activateIgnoringOtherApps)
+                    emitTraceDebugLog("native-focus-activate", fields: [
+                        "windowId": String(windowId),
+                        "app": nsApp.idForDebug,
+                        "reason": "private-fallback",
+                    ])
                     emitDeepFocusSnapshotIfEnabled(
                         stage: "private-fallback.after-activate",
                         targetWindowId: windowId,
@@ -290,6 +338,7 @@ final class MacApp: AbstractApp {
         if (!NSScreen.screensHaveSeparateSpaces || monitors.count == 1) &&
             (lastNativeFocusedWindowId == windowId || windowsCount == 1)
         {
+            emitTraceDebugLog("native-focus-activate-only", fields: ["windowId": String(windowId), "app": nsApp.idForDebug])
             nsApp.activate(options: .activateIgnoringOtherApps)
         } else {
             schedulePublicNativeFocus("public-focus")
@@ -297,30 +346,88 @@ final class MacApp: AbstractApp {
     }
 
     @MainActor func nativeRaise(_ windowId: UInt32, registerSuppressedEvents: Bool = true) async throws {
-        if serverArgs.isReadOnly { return }
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-raise-skipped-read-only", fields: ["windowId": String(windowId), "app": appDebugId])
+            return
+        }
+        emitTraceDebugLog("native-raise-request", fields: [
+            "windowId": String(windowId),
+            "app": appDebugId,
+            "registerSuppressedEvents": String(registerSuppressedEvents),
+        ])
         if registerSuppressedEvents {
             registerSuppressedFocusedWindowChanged(for: [windowId], reason: "nativeRaise")
         }
         try await withWindow(windowId) { window, job in
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            let result = AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            emitTraceDebugLog("native-raise-action", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "result": String(describing: result),
+            ], level: result == .success ? .default : .error)
             return ()
         }
     }
 
     func setAxFrame(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?) {
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-set-frame-skipped-read-only", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "topLeft": tracePoint(topLeft),
+                "size": traceSize(size),
+            ])
+            return
+        }
+        emitTraceDebugLog("native-set-frame-request", fields: [
+            "windowId": String(windowId),
+            "app": appDebugId,
+            "topLeft": tracePoint(topLeft),
+            "size": traceSize(size),
+        ])
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { [axApp] window, job in
             try disableAnimations(app: axApp.threadGuarded, job) {
                 try setFrame(window, topLeft, size, job)
+                emitTraceDebugLog("native-set-frame-done", fields: [
+                    "windowId": String(windowId),
+                    "app": appDebugId,
+                    "topLeft": tracePoint(topLeft),
+                    "size": traceSize(size),
+                ])
             }
         }
     }
 
     func setAxFrameBlocking(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?) async throws {
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-set-frame-blocking-skipped-read-only", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "topLeft": tracePoint(topLeft),
+                "size": traceSize(size),
+            ])
+            return
+        }
+        emitTraceDebugLog("native-set-frame-blocking-request", fields: [
+            "windowId": String(windowId),
+            "app": appDebugId,
+            "topLeft": tracePoint(topLeft),
+            "size": traceSize(size),
+        ])
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         try await withWindow(windowId) { [axApp] window, job in
             try disableAnimations(app: axApp.threadGuarded, job) {
                 try setFrame(window, topLeft, size, job)
+                emitTraceDebugLog("native-set-frame-blocking-done", fields: [
+                    "windowId": String(windowId),
+                    "app": appDebugId,
+                    "topLeft": tracePoint(topLeft),
+                    "size": traceSize(size),
+                ])
             }
         }
     }
@@ -364,16 +471,56 @@ final class MacApp: AbstractApp {
     }
 
     func setNativeFullscreen(_ windowId: UInt32, _ value: Bool) {
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-set-fullscreen-skipped-read-only", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "value": String(value),
+            ])
+            return
+        }
+        emitTraceDebugLog("native-set-fullscreen-request", fields: [
+            "windowId": String(windowId),
+            "app": appDebugId,
+            "value": String(value),
+        ])
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { window, job in
-            window.set(Ax.isFullscreenAttr, value)
+            let success = window.set(Ax.isFullscreenAttr, value)
+            emitTraceDebugLog("native-set-fullscreen-done", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "value": String(value),
+                "success": String(success),
+            ], level: success ? .default : .error)
         }
     }
 
     func setNativeMinimized(_ windowId: UInt32, _ value: Bool) {
+        let appDebugId = nsApp.idForDebug
+        if serverArgs.isReadOnly {
+            emitTraceDebugLog("native-set-minimized-skipped-read-only", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "value": String(value),
+            ])
+            return
+        }
+        emitTraceDebugLog("native-set-minimized-request", fields: [
+            "windowId": String(windowId),
+            "app": appDebugId,
+            "value": String(value),
+        ])
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId) { window, job in
-            window.set(Ax.minimizedAttr, value)
+            let success = window.set(Ax.minimizedAttr, value)
+            emitTraceDebugLog("native-set-minimized-done", fields: [
+                "windowId": String(windowId),
+                "app": appDebugId,
+                "value": String(value),
+                "success": String(success),
+            ], level: success ? .default : .error)
         }
     }
 

@@ -12,7 +12,7 @@ func emitFocusDebugLog(
     fields: [String: String?] = [:],
     level: OSLogType = .default,
 ) {
-    let merged = mergeFocusDebugFields(["event": event], fields)
+    let merged = traceDebugFields(mergeFocusDebugFields(["event": event], fields))
     let parts = merged
         .map { key, value in "\(key)=\(value ?? "nil")" }
         .sorted()

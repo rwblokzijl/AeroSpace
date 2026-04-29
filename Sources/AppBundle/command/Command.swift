@@ -45,7 +45,26 @@ extension [Command] {
     func runCmdSeq(_ env: CmdEnv, _ io: sending CmdIo) async throws -> Bool {
         var isSucc = true
         for command in self {
-            isSucc = try await command.run(env, io) && isSucc
+            let commandName = String(describing: Swift.type(of: command))
+            emitTraceDebugLog("command-start", fields: [
+                "command": commandName,
+                "args": String(describing: command.args),
+            ])
+            do {
+                let commandResult = try await command.run(env, io)
+                emitTraceDebugLog("command-end", fields: [
+                    "command": commandName,
+                    "success": String(commandResult),
+                    "resetsClosedWindowCache": String(command.shouldResetClosedWindowsCache),
+                ])
+                isSucc = commandResult && isSucc
+            } catch {
+                emitTraceDebugLog("command-error", fields: [
+                    "command": commandName,
+                    "error": String(describing: error),
+                ], level: .error)
+                throw error
+            }
             if command.shouldResetClosedWindowsCache { resetClosedWindowsCache() }
             refreshModel()
         }

@@ -9,7 +9,13 @@ func scheduleRefreshSession(
     _ event: RefreshSessionEvent,
     optimisticallyPreLayoutWorkspaces: Bool = false,
 ) {
+    let hadActiveRefresh = activeRefreshTask != nil
     activeRefreshTask?.cancel()
+    emitTraceDebugLog("refresh-scheduled", fields: [
+        "event": String(describing: event),
+        "optimisticPreLayout": String(optimisticallyPreLayoutWorkspaces),
+        "cancelledPrevious": String(hadActiveRefresh),
+    ])
     activeRefreshTask = Task { @MainActor in
         try checkCancellation()
         try await runRefreshSessionBlocking(event, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces)
@@ -22,11 +28,24 @@ func runRefreshSessionBlocking(
     layoutWorkspaces shouldLayoutWorkspaces: Bool = true,
     optimisticallyPreLayoutWorkspaces: Bool = false,
 ) async throws {
+    if TraceDebug.current == nil {
+        return try await withTraceDebugContext(root: "refresh", fields: ["event": String(describing: event)]) {
+            try await runRefreshSessionBlocking(
+                event,
+                layoutWorkspaces: shouldLayoutWorkspaces,
+                optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces,
+            )
+        }
+    }
     let state = signposter.beginInterval(#function, "event: \(event) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
     if !TrayMenuModel.shared.isEnabled { return }
     try await $refreshSessionEvent.withValue(event) {
         try await $_isStartup.withValue(event.isStartup) {
+            emitTraceDebugLog("refresh-start", fields: [
+                "layoutWorkspaces": String(shouldLayoutWorkspaces),
+                "optimisticPreLayout": String(optimisticallyPreLayoutWorkspaces),
+            ])
             let nativeFocused = try await getNativeFocusedWindow()
             if let nativeFocused { try await debugWindowsIfRecording(nativeFocused) }
             updateFocusCache(nativeFocused)
@@ -44,6 +63,7 @@ func runRefreshSessionBlocking(
                 try await layoutWorkspaces()
                 try await restackVisibleCarouselsIfNeeded()
             }
+            emitTraceDebugLog("refresh-end")
         }
     }
 }
@@ -54,10 +74,20 @@ func runLightSession<T>(
     _ token: RunSessionGuard,
     body: @MainActor () async throws -> T,
 ) async throws -> T {
+    if TraceDebug.current == nil {
+        return try await withTraceDebugContext(root: "light-session", fields: ["event": String(describing: event)]) {
+            try await runLightSession(event, token, body: body)
+        }
+    }
     let state = signposter.beginInterval(#function, "event: \(event) axTaskLocalAppThreadToken: \(axTaskLocalAppThreadToken?.idForDebug)")
     defer { signposter.endInterval(#function, state) }
+    let hadActiveRefresh = activeRefreshTask != nil
     activeRefreshTask?.cancel() // Give priority to runSession
     activeRefreshTask = nil
+    emitTraceDebugLog("light-session-start", fields: [
+        "event": String(describing: event),
+        "cancelledRefresh": String(hadActiveRefresh),
+    ])
     return try await $refreshSessionEvent.withValue(event) {
         try await $_isStartup.withValue(event.isStartup) {
             let nativeFocused = try await getNativeFocusedWindow()
@@ -83,6 +113,10 @@ func runLightSession<T>(
             }
             try await restackVisibleCarouselsIfNeeded()
             scheduleRefreshSession(event)
+            emitTraceDebugLog("light-session-end", fields: [
+                "focusBefore": focusBefore.map { String($0.windowId) },
+                "focusAfter": focusAfter.map { String($0.windowId) },
+            ])
             return result
         }
     }
@@ -120,6 +154,25 @@ private func refresh() async throws {
     // Garbage collect terminated apps and windows before working with all windows
     let mapping = try await MacApp.refreshAllAndGetAliveWindowIds(frontmostAppBundleId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
     let aliveWindowIds = mapping.values.flatMap { $0 }.toSet()
+    let modelWindowIds = MacWindow.allWindowsMap.keys.toSet()
+    let missingNative = modelWindowIds.subtracting(aliveWindowIds)
+    let missingModel = aliveWindowIds.subtracting(modelWindowIds)
+    emitTraceDebugLog("native-window-refresh", fields: [
+        "modelWindowCount": String(modelWindowIds.count),
+        "nativeWindowCount": String(aliveWindowIds.count),
+        "missingNativeCount": String(missingNative.count),
+        "missingModelCount": String(missingModel.count),
+    ])
+    for windowId in missingNative.sorted() {
+        emitTraceDebugLog("model-native-discrepancy-missing-native", fields: ["windowId": String(windowId)], level: .error)
+    }
+    for windowId in missingModel.sorted() {
+        let app = mapping.first { $0.value.contains(windowId) }?.key
+        emitTraceDebugLog("model-native-discrepancy-missing-model", fields: [
+            "windowId": String(windowId),
+            "app": app?.nsApp.idForDebug,
+        ], level: .error)
+    }
 
     for window in MacWindow.allWindows {
         if !aliveWindowIds.contains(window.windowId) {
@@ -140,21 +193,30 @@ func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: Unsaf
     let notif = notif as String
     let windowId = ax.containingWindowId()
     Task { @MainActor in
-        if !TrayMenuModel.shared.isEnabled { return }
-        emitFocusDebugLog("ax-event-received", fields: focusDebugFields(windowId: windowId, notification: notif))
-        if let suppression = consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) {
-            emitFocusDebugLog(
-                "ax-event-suppressed",
-                fields: focusDebugFields(
-                    windowId: suppression.windowId,
-                    notification: suppression.notification,
-                    reason: suppression.reason,
-                ),
-            )
-            return
+        try? await withTraceDebugContext(root: "ax-event", fields: ["windowId": windowId.map(String.init), "notification": notif]) {
+            if !TrayMenuModel.shared.isEnabled { return }
+            emitFocusDebugLog("ax-event-received", fields: focusDebugFields(windowId: windowId, notification: notif))
+            emitTraceDebugLog("ax-event-received", fields: ["windowId": windowId.map(String.init), "notification": notif])
+            if let suppression = consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) {
+                emitFocusDebugLog(
+                    "ax-event-suppressed",
+                    fields: focusDebugFields(
+                        windowId: suppression.windowId,
+                        notification: suppression.notification,
+                        reason: suppression.reason,
+                    ),
+                )
+                emitTraceDebugLog("ax-event-suppressed", fields: [
+                    "windowId": String(suppression.windowId),
+                    "notification": suppression.notification,
+                    "reason": suppression.reason,
+                ])
+                return
+            }
+            emitFocusDebugLog("ax-event-scheduled", fields: focusDebugFields(windowId: windowId, notification: notif))
+            emitTraceDebugLog("ax-event-scheduled", fields: ["windowId": windowId.map(String.init), "notification": notif])
+            scheduleRefreshSession(.ax(notif))
         }
-        emitFocusDebugLog("ax-event-scheduled", fields: focusDebugFields(windowId: windowId, notification: notif))
-        scheduleRefreshSession(.ax(notif))
     }
 }
 
