@@ -37,11 +37,13 @@ struct FrozenFocus: AeroAny, Equatable, Sendable {
     let monitorId: Int // 0-based
 
     @MainActor var live: LiveFocus { // Important: don't access focus.monitorId here. monitorId is not part of the focus. Always prefer workspace
-        let window: Window? = windowId.flatMap { Window.get(byId: $0) }
         let workspace = Workspace.get(byName: workspaceName)
+        guard let windowId else {
+            return LiveFocus(windowOrNil: nil, workspace: workspace)
+        }
 
         let wsFocus = workspace.toLiveFocus()
-        let wdFocus = window?.toLiveFocusOrNil() ?? wsFocus
+        let wdFocus = Window.get(byId: windowId)?.toLiveFocusOrNil() ?? wsFocus
 
         return wsFocus.workspace != wdFocus.workspace
             ? wsFocus // If window and workspace become separated prefer workspace
@@ -100,6 +102,10 @@ extension Window {
 }
 extension Workspace {
     @MainActor func focusWorkspace() -> Bool { setFocus(to: toLiveFocus()) }
+
+    @MainActor func focusWorkspaceWithoutWindow() -> Bool {
+        setFocus(to: LiveFocus(windowOrNil: nil, workspace: self))
+    }
 
     func toLiveFocus() -> LiveFocus {
         // todo unfortunately mostRecentWindowRecursive may recursively reach empty rootTilingContainer
