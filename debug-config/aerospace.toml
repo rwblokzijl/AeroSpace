@@ -1,0 +1,283 @@
+# Reference: https://github.com/i3/i2/blob/next/etc/config
+
+# i3 doesn't have "normalizations" feature that why we disable them here.
+# But the feature is very helpful.
+# Normalizations eliminate all sorts of weird tree configurations that don't make sense.
+# Give normalizations a chance and enable them back.
+enable-normalization-flatten-containers = false
+enable-normalization-opposite-orientation-for-nested-containers = false
+
+# Run Sketchybar together with AeroSpace
+# sketchbar has a built-in detection of already running process,
+# so it won't be run twice on AeroSpace restart
+after-startup-command = ['exec-and-forget sketchybar']
+
+# Notify Sketchybar about workspace change
+exec-on-workspace-change = ['/bin/bash', '-c',
+    'sketchybar --trigger aerospace_workspace_change'
+]
+
+start-at-login = true
+
+# Mouse follows focus when focused monitor changes
+on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
+
+accordion-padding   = 100   # ← change this to whatever gap you like
+carousel-padding            = 300   # shared fallback for carousel testing
+carousel-padding-horizontal = 300   # debug value for carousel testing
+carousel-padding-vertical   = 50    # one-sixth of horizontal for carousel testing
+
+[mode.main.binding]
+    # See: https://nikitabobko.github.io/AeroSpace/goodies#open-a-new-window-with-applescript
+    alt-enter = 'exec-and-forget alacritty'
+    alt-shift-q = 'close --quit-if-last-window'
+    alt-p = "exec-and-forget /usr/bin/open -a Flameshot --args gui"
+    alt-x = "exec-and-forget /bin/bash -lc '/Applications/Brave\\ Browser.app/Contents/MacOS/Brave\\ Browser --new-window --profile-directory=\"Profile 1\"'"
+    alt-c = "exec-and-forget /bin/bash -lc '/Applications/Brave\\ Browser.app/Contents/MacOS/Brave\\ Browser --new-window --profile-directory=\"Default\"'"
+    # alt-c = "exec-and-forget /bin/bash -lc '/Applications/Microsoft\\ Edge.app/Contents/MacOS/Microsoft\\ Edge --new-window'"
+    alt-y = "exec-and-forget alacritty -e bash -lc '/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace layout floating; /Users/wessel.blokzijl/.local/bin/pipenv-shebang ~/hnhbin/jit/jit.py approve_deny'"
+
+    alt-o = "exec-and-forget alacritty -e bash -lc '/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace layout floating; /opt/homebrew/bin/nvim ~/todo.yaml '"
+
+    # i3 wraps focus by default
+
+    alt-h = '''exec-and-forget /bin/bash -lc '
+      # check if the focused window is in fullscreen mode
+      FS=$(/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-windows --focused \
+           --format "%{window-is-fullscreen}")
+
+      if [ "$FS" = "true" ]; then
+        # jump to the monitor on the left, leaving fullscreen intact
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus-monitor left
+      else
+        # otherwise, navigate left within/between windows & monitors
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus left \
+          --boundaries workspace \
+          --boundaries-action fail ||
+          /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus-monitor left
+      fi
+    '
+    '''
+    alt-j = 'focus --boundaries all-monitors-outer-frame --boundaries-action stop down'
+    alt-k = 'focus --boundaries all-monitors-outer-frame --boundaries-action stop up'
+    alt-l = '''exec-and-forget /bin/bash -lc '
+      # check if the focused window is in fullscreen mode
+      FS=$(/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-windows --focused \
+           --format "%{window-is-fullscreen}")
+
+      if [ "$FS" = "true" ]; then
+        # jump to the monitor on the right, leaving fullscreen intact
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus-monitor right
+      else
+        # otherwise, navigate right within/between windows & monitors
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus right \
+          --boundaries workspace \
+          --boundaries-action fail ||
+          /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace focus-monitor right
+      fi
+    '
+    '''
+
+    alt-tab = "exec-and-forget /bin/bash -c '{ /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-workspaces --monitor all --visible; /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-workspaces --monitor all --empty no; } | sort -un | /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace workspace next --stdin --wrap-around'"
+    alt-shift-tab = "exec-and-forget /bin/bash -c '{ /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-workspaces --monitor all --visible; /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-workspaces --monitor all --empty no; } | sort -un | /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace workspace prev --stdin --wrap-around'"
+
+    alt-shift-h = '''exec-and-forget /bin/bash -lc '
+      # check if the focused window is in fullscreen mode
+      FS=$(/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-windows --focused \
+           --format "%{window-is-fullscreen}")
+
+      if [ "$FS" = "true" ]; then
+        # move to the monitor on the left, leaving fullscreen intact
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor left --focus-follows-window
+      else
+        # otherwise, navigate left within/between windows & monitors
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move left \
+          --boundaries workspace \
+          --boundaries-action fail ||
+          /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor left --focus-follows-window
+      fi
+    '
+    '''
+    alt-shift-j = "exec-and-forget /bin/bash -lc '/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move down --boundaries workspace --boundaries-action fail' || /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor down --focus-follows-window"
+    alt-shift-k = "exec-and-forget /bin/bash -lc '/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move left --boundaries workspace --boundaries-action fail' || /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor left --focus-follows-window"
+    alt-shift-l = '''exec-and-forget /bin/bash -lc '
+      # check if the focused window is in fullscreen mode
+      FS=$(/Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace list-windows --focused \
+           --format "%{window-is-fullscreen}")
+
+      if [ "$FS" = "true" ]; then
+        # move to the monitor on the right, leaving fullscreen intact
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor right --focus-follows-window
+      else
+        # otherwise, navigate right within/between windows & monitors
+        /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move right \
+          --boundaries workspace \
+          --boundaries-action fail ||
+          /Users/wessel.blokzijl/tmp/AeroSpace/.debug/aerospace move-node-to-monitor right --focus-follows-window
+      fi
+    '
+    '''
+
+    # Consider using 'join-with' command as a 'split' replacement if you want to enable
+    # normalizations
+    alt-g = 'split horizontal'
+    alt-v = 'split vertical'
+
+    alt-f = 'fullscreen --no-outer-gaps'
+    # alt-shift-f = 'macos-native-fullscreen' # this is aweful
+    alt-t = 'layout floating tiling'
+
+    alt-s = 'layout v_accordion' # 'layout stacking' in i3
+    alt-w = 'layout h_accordion' # 'layout tabbed' in i3
+    alt-e = 'layout tiles horizontal vertical' # 'layout toggle split' in i3
+    alt-shift-slash = 'mode carousel-debug'
+
+    # Not supported, because this command is redundant in AeroSpace mental model.
+    # See: https://nikitabobko.github.io/AeroSpace/guide#floating-windows
+    #alt-space = 'focus toggle_tiling_floating'
+
+    # `focus parent`/`focus child` are not yet supported, and it's not clear whether they
+    # should be supported at all https://github.com/nikitabobko/AeroSpace/issues/5
+    # alt-a = 'focus parent'
+
+    alt-1 = 'workspace 1'
+    alt-2 = 'workspace 2'
+    alt-3 = 'workspace 3'
+    alt-4 = 'workspace 4'
+    alt-5 = 'workspace 5'
+    alt-6 = 'workspace 6'
+    alt-7 = 'workspace 7'
+    alt-8 = 'workspace 8'
+    alt-9 = 'workspace 9'
+    alt-0 = 'workspace 10'
+
+    # right monitor WS
+    alt-minus = 'workspace 101'
+
+    # secondary (usually left) monitor WS
+    alt-equal     = 'workspace 201'
+    alt-backtick  = 'workspace 201'
+    alt-q         = 'workspace 202'
+    alt-semicolon = 'workspace 203'
+
+    alt-shift-1 = [ "move-node-to-workspace 1", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-2 = [ "move-node-to-workspace 2", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-3 = [ "move-node-to-workspace 3", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-4 = [ "move-node-to-workspace 4", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-5 = [ "move-node-to-workspace 5", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-6 = [ "move-node-to-workspace 6", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-7 = [ "move-node-to-workspace 7", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-8 = [ "move-node-to-workspace 8", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-9 = [ "move-node-to-workspace 9", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-0 = [ "move-node-to-workspace 10", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+
+    alt-shift-minus = [ "move-node-to-workspace 101", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+
+    alt-shift-equal     = [ "move-node-to-workspace 201", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-backtick  = [ "move-node-to-workspace 201", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-a         = [ "move-node-to-workspace 202", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+    alt-shift-semicolon = [ "move-node-to-workspace 203", "exec-and-forget sketchybar --trigger aerospace_workspace_change" ]
+
+    alt-shift-r = [
+      'reload-config',
+      "exec-and-forget sketchybar --reload",
+      "exec-and-forget brew services restart borders"
+    ]
+
+    alt-r = 'mode resize'
+
+[workspace-to-monitor-force-assignment]
+    # 1 = 1                            # Monitor sequence number from left to right. 1-based indexing
+    # 2 = 'main'                       # Main monitor
+    # 3 = 'secondary'                  # Non-main monitor in case when there are only two monitors
+    # 4 = 'built-in'                   # Case insensitive regex substring
+    # 5 = '^built-in retina display$'  # Case insensitive regex match
+    # 6 = ['secondary', 'dell']        # You can specify multiple patterns. The first match is used
+    # work workspaces
+    1 = 'main'
+    2 = 'main'
+    3 = 'main'
+    4 = 'main'
+    5 = 'main'
+    6 = 'main'
+    7 = 'main'
+    8 = 'main'
+    9 = 'main'
+    10 = 'main'
+    101 = ['3']
+    201 = ['secondary', '1', 'main']
+    202 = ['secondary', '1', 'main']
+    203 = ['secondary', '1', 'main']
+
+[gaps]
+    inner.horizontal = 20
+    inner.vertical   = 20
+    outer.left       = 20
+    outer.right      = 20
+    outer.top        = 20
+    outer.bottom     = 60
+
+
+[mode.resize.binding]
+    h = 'resize width -50'
+    j = 'resize height +50'
+    k = 'resize height -50'
+    l = 'resize width +50'
+    enter = 'mode main'
+    esc = 'mode main'
+
+[mode.carousel-debug.binding]
+    esc = 'mode main'
+    enter = 'mode main'
+    h = ['layout l_carousel', 'mode main']
+    l = ['layout r_carousel', 'mode main']
+    k = ['layout t_carousel', 'mode main']
+    j = ['layout b_carousel', 'mode main']
+    y = ['layout tl_carousel', 'mode main']
+    u = ['layout tr_carousel', 'mode main']
+    b = ['layout bl_carousel', 'mode main']
+    n = ['layout br_carousel', 'mode main']
+
+# [[on-window-detected]]
+# if.app-id = "com.alacritty"
+# if.window-title-regex-substring = 'todo.yaml'
+# run       = "move-node-to-workspace 202"
+
+[[on-window-detected]]
+if.app-id = "net.whatsapp.WhatsApp"
+run       = "move-node-to-workspace 202"
+
+[[on-window-detected]]
+if.app-id = "com.microsoft.teams2"
+run       = "move-node-to-workspace 202"
+
+[[on-window-detected]]
+if.app-id = "com.microsoft.Outlook"
+run       = "move-node-to-workspace 202"
+
+[[on-window-detected]]
+if.app-id = "org.whispersystems.signal-desktop"
+run       = "move-node-to-workspace 202"
+
+[[on-window-detected]]
+if.app-id = "org.keepassxc.keepassxc"
+run       = "move-node-to-workspace 203"
+
+[[on-window-detected]]
+if.app-id = "com.1password.1password"
+run       = "move-node-to-workspace 203"
+
+[[on-window-detected]]
+if.app-id = "com.spotify.client"
+run       = "move-node-to-workspace 10"
+
+# Floating windows
+
+# [[on-window-detected]]
+# if.app-id = 'com.microsoft.Outlook'
+# if.window-title-regex-substring = 'Reminder'
+# run = 'layout sticky'
+
+# [[on-window-detected]]
+# if.window-title-regex-substring = '^Picture[- ]in[- ]Picture$'
+# run = 'layout sticky'
