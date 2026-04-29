@@ -32,10 +32,21 @@ extension HotKey {
     for binding in targetBindings.values where !hotkeys.keys.contains(binding.descriptionWithKeyCode) {
         hotkeys[binding.descriptionWithKeyCode] = HotKey(key: binding.keyCode, modifiers: binding.modifiers, keyDownHandler: {
             Task {
-                if let activeMode {
-                    try await runLightSession(.hotkeyBinding, .checkServerIsEnabledOrDie()) { () throws in
-                        _ = try await config.modes[activeMode]?.bindings[binding.descriptionWithKeyCode]?.commands
-                            .runCmdSeq(.defaultEnv, .emptyStdin)
+                try await withTraceDebugContext(root: "hotkey", fields: [
+                    "binding": binding.descriptionWithKeyCode,
+                    "bindingNotation": binding.descriptionWithKeyNotation,
+                    "activeMode": activeMode,
+                ]) {
+                    emitTraceDebugLog("hotkey-event-received", fields: [
+                        "binding": binding.descriptionWithKeyCode,
+                        "bindingNotation": binding.descriptionWithKeyNotation,
+                        "activeMode": activeMode,
+                    ])
+                    if let activeMode {
+                        try await runLightSession(.hotkeyBinding, .checkServerIsEnabledOrDie()) { () throws in
+                            _ = try await config.modes[activeMode]?.bindings[binding.descriptionWithKeyCode]?.commands
+                                .runCmdSeq(.defaultEnv, .emptyStdin)
+                        }
                     }
                 }
             }

@@ -18,6 +18,10 @@ final class MacWindow: Window {
     @discardableResult
     static func getOrRegister(windowId: UInt32, macApp: MacApp) async throws -> MacWindow {
         if let existing = allWindowsMap[windowId] { return existing }
+        emitTraceDebugLog("native-window-detected", fields: [
+            "windowId": String(windowId),
+            "app": macApp.nsApp.idForDebug,
+        ])
         let rect = try await macApp.getAxRect(windowId)
         let data = try await unbindAndGetBindingDataForNewWindow(
             windowId,
@@ -32,6 +36,10 @@ final class MacWindow: Window {
         if let existing = allWindowsMap[windowId] { return existing }
         let window = MacWindow(windowId, macApp, lastFloatingSize: rect?.size, parent: data.parent, adaptiveWeight: data.adaptiveWeight, index: data.index)
         allWindowsMap[windowId] = window
+        emitTraceDebugLog("model-window-registered", fields: mergeFocusDebugFields(traceNodeFields(window, prefix: "window"), [
+            "app": macApp.nsApp.idForDebug,
+            "rect": rect.map { String(describing: $0) },
+        ]))
 
         try await debugWindowsIfRecording(window)
         if try await !restoreClosedWindowsCacheIfNeeded(newlyDetectedWindow: window) {
@@ -84,6 +92,9 @@ final class MacWindow: Window {
         if MacWindow.allWindowsMap.removeValue(forKey: windowId) == nil {
             return
         }
+        emitTraceDebugLog("model-window-garbage-collect", fields: mergeFocusDebugFields(traceNodeFields(self, prefix: "window"), [
+            "skipClosedWindowsCache": String(skipClosedWindowsCache),
+        ]))
         if !skipClosedWindowsCache { cacheClosedWindowIfNeeded() }
         let parent = unbindFromParent().parent
         let deadWindowWorkspace = parent.nodeWorkspace

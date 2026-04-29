@@ -40,16 +40,20 @@ private final class RunLoopAction: NSObject, Sendable {
     let job: RunLoopJob
     private let autoCheckCancelled: Bool
     private let _refreshSessionEvent: RefreshSessionEvent?
+    private let _traceDebugContext: TraceDebugContext?
     init(job: RunLoopJob, autoCheckCancelled: Bool, _ action: @escaping @Sendable (RunLoopJob) -> ()) {
         self.job = job
         self.autoCheckCancelled = autoCheckCancelled
         _action = action
         _refreshSessionEvent = refreshSessionEvent
+        _traceDebugContext = TraceDebug.current
     }
     @objc func action() {
         if autoCheckCancelled && job.isCancelled { return }
-        $refreshSessionEvent.withValue(_refreshSessionEvent) {
-            _action(job)
+        TraceDebug.$current.withValue(_traceDebugContext) {
+            $refreshSessionEvent.withValue(_refreshSessionEvent) {
+                _action(job)
+            }
         }
     }
 }
