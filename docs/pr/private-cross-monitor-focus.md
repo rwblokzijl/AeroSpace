@@ -10,6 +10,7 @@
 - After the private front call, prefer a key-window repair primitive over the older public AX/AppKit follow-up
 - Reuse the remembered last native focused same-app window id when available
 - Keep the read-back suppression logic; it still addresses a real write-then-bad-read race
+- Include the mouse workspace-focus adjustment in this branch because dogfood testing made the old focus-stealing race easier to trigger after the private focus changes
 
 ## Tried and did not work reliably
 
