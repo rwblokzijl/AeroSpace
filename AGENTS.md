@@ -46,6 +46,75 @@ Before any unsafe test:
 4. Stop for user review of the code changes.
 5. Only then request approval for live manual testing.
 
+## Window Snapshots
+
+A window snapshot is the saved AeroSpace live-server state needed to manually put the desktop back after restarting or replacing AeroSpace. It should include:
+
+- all windows AeroSpace knows about
+- each window's workspace, monitor, app, title, parent-container layout, and root-container layout
+- all workspaces, their monitor assignment, visibility/focus flags, and root-container layout
+- the focused workspace
+- the focused window, if AeroSpace currently reports one
+- CLI/server version information so client/server mismatches are visible
+
+Snapshots are read-only CLI queries and are safe from a desktop-session perspective. They do not move, resize, focus, kill, launch, or restart anything.
+
+Create a snapshot under `.window-snapshots/<timestamp>`:
+
+```sh
+SNAP=".window-snapshots/$(date '+%Y%m%d-%H%M%S')"
+mkdir -p "$SNAP"
+
+/opt/homebrew/bin/aerospace list-windows --all --json > "$SNAP/windows.json" 2> "$SNAP/windows.err"
+/opt/homebrew/bin/aerospace list-workspaces --all --json > "$SNAP/workspaces.json" 2> "$SNAP/workspaces.err"
+/opt/homebrew/bin/aerospace list-monitors --json > "$SNAP/monitors.json" 2> "$SNAP/monitors.err" || true
+
+/opt/homebrew/bin/aerospace list-windows --focused --json > "$SNAP/focused-window.json" 2> "$SNAP/focused-window.err" || true
+/opt/homebrew/bin/aerospace list-workspaces --focused --json > "$SNAP/focused-workspace.json" 2> "$SNAP/focused-workspace.err" || true
+
+/opt/homebrew/bin/aerospace list-windows --all \
+  --format '%{window-id} | %{app-name} | %{window-title} | ws=%{workspace} | focused_ws=%{workspace-is-focused} | visible_ws=%{workspace-is-visible} | layout=%{window-parent-container-layout} | root=%{workspace-root-container-layout} | monitor=%{monitor-name}' \
+  > "$SNAP/windows.txt" 2> "$SNAP/windows-txt.err"
+
+/opt/homebrew/bin/aerospace list-workspaces --all \
+  --format '%{workspace} | focused=%{workspace-is-focused} | visible=%{workspace-is-visible} | monitor=%{monitor-name} | root=%{workspace-root-container-layout}' \
+  > "$SNAP/workspaces.txt" 2> "$SNAP/workspaces-txt.err"
+
+/opt/homebrew/bin/aerospace --version > "$SNAP/version.txt" 2> "$SNAP/version.err" || true
+```
+
+Add a small manifest after creating the files:
+
+```sh
+{
+  printf 'created_at=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')"
+  printf 'cwd=%s\n' "$(pwd)"
+  printf 'source_branch=%s\n' "$(git branch --show-current)"
+  printf 'source_head=%s\n' "$(git rev-parse HEAD)"
+} > "$SNAP/manifest.txt"
+```
+
+Interpreting snapshot files:
+
+- `windows.txt` is the fastest restore checklist.
+- `windows.json`, `workspaces.json`, and `monitors.json` are the machine-readable source of truth.
+- `focused-workspace.json` stores the workspace to return to after restart.
+- `focused-window.json` stores the window to focus after restart when available.
+- If `focused-window.json` is empty and `focused-window.err` says `No window is focused`, preserve that fact. Do not invent a focused window from the visible workspace.
+- If `version.txt` reports a client/server mismatch, the snapshot still reflects the running AeroSpace server state. That is usually what is needed before replacing or restarting the app.
+
+Restoring a snapshot is currently a manual process:
+
+1. Start or restart AeroSpace.
+2. Use `windows.txt` to check every listed window is still on its recorded workspace.
+3. Move misplaced windows back with `aerospace move-node-to-workspace <workspace>` while that window is focused.
+4. Use the recorded `root=` and `layout=` values to restore workspace/container layouts with `aerospace layout ...`.
+5. Return to the recorded focused workspace with `aerospace workspace <workspace>`.
+6. If `focused-window.json` contains a window, focus that same window manually or with an appropriate `focus`/workspace navigation command.
+7. Re-run the snapshot commands and compare `windows.txt`, `workspaces.txt`, and the focus files against the original snapshot.
+
+Important limitation: current public CLI output does not expose a full recursive tree dump. The snapshot captures workspace membership, window order as listed by AeroSpace, parent layout, and root layout, but nested split/container structure may need to be reconstructed manually from the visible desktop or additional debug output.
+
 ### Notes for AeroSpace feature work
 
 - Prefer coverage through parser, config, command, and layout unit tests before considering a live app run.
@@ -57,6 +126,9 @@ Before any unsafe test:
 - If `swiftly run swift` fails because `.swift-version` names a missing toolchain, install the exact repo version with `swiftly install "$(cat .swift-version)"`. This is the preferred fix over bypassing `.swift-version`.
 - If `install-from-sources.sh` fails because `brew install-path` is unknown while `brew-install-path` is already installed, run `brew link nikitabobko/tap/brew-install-path`. If a stale `aerospace-dev` cask blocks reinstall with an existing app in the Caskroom, `brew uninstall --cask --force aerospace-dev` has been validated as the clean Homebrew cleanup path.
 - To avoid unrelated Homebrew auto-update churn during local installs, prefer `HOMEBREW_NO_AUTO_UPDATE=1 RBENV_VERSION=3.3.6 PATH="$HOME/.rbenv/shims:$PATH" ./install-from-sources.sh --dont-rebuild` after a successful release build.
+- If installing a branch from a temporary worktree, use a worktree path whose basename is exactly `AeroSpace`, for example `/tmp/AeroSpace`. XcodeGen writes that basename into `AeroSpace.xcodeproj/project.pbxproj`; a path such as `/tmp/AeroSpace-install-trace` can create a generated project diff and make `install-from-sources.sh` stop at its uncommitted-files check.
+- A clean one-shot install command from such a temporary worktree is: `HOMEBREW_NO_AUTO_UPDATE=1 RBENV_VERSION=3.3.6 PATH="$HOME/.rbenv/shims:$PATH" ./install-from-sources.sh`.
+- After install, `/opt/homebrew/bin/aerospace --version` is a useful CLI-only sanity check. If it reports a client/server version mismatch, the app bundle and CLI were installed, but the currently running AeroSpace server is still the previous process. The user must restart AeroSpace for the installed build to run.
 - To test with an isolated config, pass `--config-path /absolute/path/to/test-config.toml` to `run-debug.sh` or `AeroSpaceApp`. The explicit `--config-path` takes priority over the home-directory config locations.
 - `--read-only` disables window-management behavior and is useful for inspection and model/query validation such as config inspection, listing commands, and command effects that can be observed through the debug process without writing to macOS.
 - Validated behavior: `run-debug.sh --config-path /absolute/path/to/test-config.toml --read-only` can coexist with the stable `/Applications/AeroSpace.app` instance with zero observed desktop impact on this machine.
@@ -108,3 +180,66 @@ Use a stacked local workflow so changes can be dogfooded together while still pr
   - `docs/pr/trace-debug-instrumentation.md` for `codex/trace-debug-instrumentation`
 - Each PR note file should describe only that branch's proposed change, not the entire local dogfood stack.
 - When a branch is stacked on another branch, update only that branch's own note file so the diff remains reviewable.
+
+## Trace Logging
+
+The dogfood build may include local trace/debug instrumentation that writes to macOS Unified Logging.
+
+### Reading logs
+
+- Use `/usr/bin/log` explicitly. In interactive `zsh`, `log` can resolve differently and fail with confusing argument errors.
+- Include `--info --debug`; otherwise debug trace entries may be omitted.
+- Historical trace query:
+
+```sh
+/usr/bin/log show --info --debug --style compact --last 10m \
+  --predicate 'subsystem == "bobko.aerospace" AND category == "TraceDebug"'
+```
+
+- Historical focus query:
+
+```sh
+/usr/bin/log show --info --debug --style compact --last 10m \
+  --predicate 'subsystem == "bobko.aerospace" AND category == "FocusDebug"'
+```
+
+- Live trace stream:
+
+```sh
+/usr/bin/log stream --info --debug --style compact \
+  --predicate 'subsystem == "bobko.aerospace" AND (category == "TraceDebug" OR category == "FocusDebug")'
+```
+
+- Narrow an incident by time and save to a temporary file before grepping. Unified logs are noisy, and direct terminal output is easy to truncate:
+
+```sh
+/usr/bin/log show --info --debug --style compact \
+  --start '2026-04-29 15:25:00' \
+  --end '2026-04-29 15:26:00' \
+  --predicate 'subsystem == "bobko.aerospace" AND (category == "TraceDebug" OR category == "FocusDebug")' \
+  > /tmp/aerospace-incident.log 2>/tmp/aerospace-incident.err
+
+rg 'traceId=|traceRoot=|command-start|native-window|model-window|focus-cache|workspace|windowId=' /tmp/aerospace-incident.log
+```
+
+### Interpreting trace logs
+
+- `traceId` links log lines emitted while handling the same event or command.
+- `traceRoot` identifies where the flow started, for example `hotkey`, `socket-request`, `ax-event`, `global-event`, `global-left-mouse-up`, or `refresh`.
+- `refreshEvent` shows the refresh cause currently being processed, for example `ax(AXFocusedWindowChanged)`, `ax(AXWindowCreated)`, `onFocusedMonitorChanged`, or `socketServer`.
+- `FocusDebug` lines show both logical AeroSpace focus and native macOS focus:
+  - `logicalWindowId` / `logicalWorkspace` are AeroSpace's current model focus.
+  - `nativeWindowId` / `nativeWorkspace` are what macOS currently reports.
+  - `focus-cache-sync-logical-focus` means AeroSpace accepted native focus and updated logical focus.
+- `TraceDebug` model/native discrepancy lines are important for placement bugs:
+  - `model-native-discrepancy-missing-model` means macOS has a window that AeroSpace has not modeled yet.
+  - `native-window-detected` is the start of registering that native window.
+  - `model-bind-request`, `model-bind-done`, and `model-window-registered` show which workspace/container AeroSpace chose for the new model window.
+- `native-set-frame-request` and `native-set-frame-done` show write-side actions AeroSpace performed on macOS windows.
+- `cancelledPrevious=true` or `CancellationError()` means another refresh/session superseded the current work. Check the later `traceId` before assuming the cancelled flow produced the final visible state.
+
+### Useful incident patterns
+
+- To debug a window ending up on the wrong workspace, search for that `windowId` and then inspect the first nearby `model-window-registered` line. Its `windowWorkspace` is the workspace AeroSpace assigned.
+- If a new window is registered during `onFocusedMonitorChanged` or `AXFocusedWindowChanged`, compare the preceding `FocusDebug` lines. A native focus sync may have changed `focus.workspace` before the new-window binding happened.
+- `AXWindowCreated` can be noisy for browser child windows. Treat it as a clue, not proof of the relevant user-visible window creation, unless it is followed by `missingModelCount=1` and `model-window-registered`.
