@@ -32,6 +32,7 @@ struct PrivateCrossMonitorFocusEnvironment: Equatable, Sendable {
     let monitorCount: Int
     let sourceMonitorPoint: CGPoint?
     let targetMonitorPoint: CGPoint?
+    let appWindowCount: Int
     let isDisabled: Bool
 }
 
@@ -50,14 +51,14 @@ func privateCrossMonitorFocusDecision(
     guard let targetMonitorPoint = environment.targetMonitorPoint else {
         return .skip(.missingTargetMonitor)
     }
-    guard environment.sourceMonitorPoint != targetMonitorPoint else {
-        return .skip(.notCrossMonitor)
+    if environment.sourceMonitorPoint != targetMonitorPoint || environment.appWindowCount > 1 {
+        return .usePrivate
     }
-    return .usePrivate
+    return .skip(.notCrossMonitor)
 }
 
 @MainActor
-func privateCrossMonitorFocusEnvironment(for targetWindow: Window) -> PrivateCrossMonitorFocusEnvironment {
+func privateCrossMonitorFocusEnvironment(for targetWindow: Window, appWindowCount: Int) -> PrivateCrossMonitorFocusEnvironment {
     let sourceMonitorPoint = privateCrossMonitorFocusSourceMonitorPoint()
     let targetMonitorPoint = targetWindow.nodeMonitor?.rect.topLeftCorner
     return PrivateCrossMonitorFocusEnvironment(
@@ -65,6 +66,7 @@ func privateCrossMonitorFocusEnvironment(for targetWindow: Window) -> PrivateCro
         monitorCount: monitors.count,
         sourceMonitorPoint: sourceMonitorPoint,
         targetMonitorPoint: targetMonitorPoint,
+        appWindowCount: appWindowCount,
         isDisabled: isPrivateCrossMonitorFocusDisabled(),
     )
 }

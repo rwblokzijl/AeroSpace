@@ -116,14 +116,47 @@ extension Workspace {
 extension Monitor {
     @MainActor
     var activeWorkspace: Workspace {
-        if let existing = screenPointToVisibleWorkspace[rect.topLeftCorner] {
+        let monitorPoint = rect.topLeftCorner
+        if let existing = screenPointToVisibleWorkspace[monitorPoint] {
             return existing
         }
         // What if monitor configuration changed? (frame.origin is changed)
         rearrangeWorkspacesOnMonitors()
-        // Normally, recursion should happen only once more because we must take the value from the cache
-        // (Unless, monitor configuration data race happens)
-        return self.activeWorkspace
+        if let repaired = screenPointToVisibleWorkspace[monitorPoint] {
+            return repaired
+        }
+
+        let currentMonitorPoints = monitors.map(\.rect.topLeftCorner)
+        if currentMonitorPoints.contains(monitorPoint) {
+            let stubWorkspace = getStubWorkspace(for: self)
+            if monitorPoint.setActiveWorkspace(stubWorkspace) {
+                emitTraceDebugLog("active-workspace-repaired-with-stub", fields: [
+                    "monitor": name,
+                    "monitorPoint": tracePoint(monitorPoint),
+                    "workspace": stubWorkspace.name,
+                ], level: .error)
+                return stubWorkspace
+            }
+        }
+
+        if let nearestPoint = currentMonitorPoints.minBy({ ($0 - monitorPoint).vectorLength }),
+           let nearestWorkspace = screenPointToVisibleWorkspace[nearestPoint]
+        {
+            emitTraceDebugLog("active-workspace-fallback-to-nearest-monitor", fields: [
+                "monitor": name,
+                "monitorPoint": tracePoint(monitorPoint),
+                "nearestPoint": tracePoint(nearestPoint),
+                "workspace": nearestWorkspace.name,
+            ], level: .error)
+            return nearestWorkspace
+        }
+
+        emitTraceDebugLog("active-workspace-fallback-to-focused-workspace", fields: [
+            "monitor": name,
+            "monitorPoint": tracePoint(monitorPoint),
+            "workspace": focus.workspace.name,
+        ], level: .error)
+        return focus.workspace
     }
 
     @MainActor

@@ -32,7 +32,7 @@ func getLastKnownNativeFocusedWindowId() -> UInt32? {
             ["nativeChanged": String(nativeFocused?.windowId != lastKnownNativeFocusedWindowId)],
         ),
     )
-    if nativeFocused?.windowId != lastKnownNativeFocusedWindowId {
+    if nativeFocused?.windowId != lastKnownNativeFocusedWindowId || nativeFocused?.windowId != focus.windowOrNil?.windowId {
         emitFocusDebugLog(
             "focus-cache-sync-logical-focus",
             fields: focusDebugFields(windowId: nativeFocused?.windowId, appId: nativeFocused?.app.rawAppBundleId),
@@ -40,5 +40,5 @@ func getLastKnownNativeFocusedWindowId() -> UInt32? {
         _ = nativeFocused?.focusWindow()
         lastKnownNativeFocusedWindowId = nativeFocused?.windowId
     }
-    nativeFocused?.macAppUnsafe.lastNativeFocusedWindowId = nativeFocused?.windowId
+    (nativeFocused?.app as? MacApp)?.lastNativeFocusedWindowId = nativeFocused?.windowId
 }

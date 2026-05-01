@@ -18,6 +18,7 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
                 monitorCount: 2,
                 sourceMonitorPoint: .zero,
                 targetMonitorPoint: CGPoint(x: 100, y: 0),
+                appWindowCount: 2,
                 isDisabled: false
             )),
             .skip(.separateSpacesDisabled),
@@ -31,6 +32,7 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
                 monitorCount: 1,
                 sourceMonitorPoint: .zero,
                 targetMonitorPoint: CGPoint(x: 100, y: 0),
+                appWindowCount: 2,
                 isDisabled: false
             )),
             .skip(.singleMonitor),
@@ -44,6 +46,7 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
                 monitorCount: 2,
                 sourceMonitorPoint: .zero,
                 targetMonitorPoint: .zero,
+                appWindowCount: 1,
                 isDisabled: false
             )),
             .skip(.notCrossMonitor),
@@ -57,6 +60,7 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
                 monitorCount: 2,
                 sourceMonitorPoint: .zero,
                 targetMonitorPoint: CGPoint(x: 100, y: 0),
+                appWindowCount: 2,
                 isDisabled: true
             )),
             .skip(.disabled),
@@ -70,6 +74,21 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
                 monitorCount: 2,
                 sourceMonitorPoint: .zero,
                 targetMonitorPoint: CGPoint(x: 100, y: 0),
+                appWindowCount: 1,
+                isDisabled: false
+            )),
+            .usePrivate,
+        )
+    }
+
+    func testDecisionUsesPrivateForSameMonitorMultiWindowAppFocus() {
+        assertEquals(
+            privateCrossMonitorFocusDecision(for: .init(
+                screensHaveSeparateSpaces: true,
+                monitorCount: 2,
+                sourceMonitorPoint: .zero,
+                targetMonitorPoint: .zero,
+                appWindowCount: 2,
                 isDisabled: false
             )),
             .usePrivate,

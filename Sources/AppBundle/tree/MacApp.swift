@@ -129,12 +129,15 @@ final class MacApp: AbstractApp {
         }
         MacApp.focusJob?.cancel()
         let targetWindow = Window.get(byId: windowId)
-        let privateFocusEnvironment = targetWindow.map(privateCrossMonitorFocusEnvironment(for:))
+        let privateFocusEnvironment = targetWindow.map {
+            privateCrossMonitorFocusEnvironment(for: $0, appWindowCount: windowsCount)
+        }
         let privateFocusDecision = privateFocusEnvironment.map(privateCrossMonitorFocusDecision(for:))
         emitFocusDebugLog(
             "native-focus-request",
             fields: mergeFocusDebugFields(focusDebugFields(windowId: windowId, appId: nsApp.idForDebug), [
                 "decision": privateFocusDecision.map { String(describing: $0) },
+                "appWindowCount": String(windowsCount),
             ]),
         )
 
