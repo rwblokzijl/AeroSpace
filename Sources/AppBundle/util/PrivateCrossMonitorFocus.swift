@@ -32,6 +32,7 @@ struct PrivateCrossMonitorFocusEnvironment: Equatable, Sendable {
     let monitorCount: Int
     let sourceMonitorPoint: CGPoint?
     let targetMonitorPoint: CGPoint?
+    let hasSameAppWindowOnOtherVisibleMonitor: Bool
     let isDisabled: Bool
 }
 
@@ -50,21 +51,29 @@ func privateCrossMonitorFocusDecision(
     guard let targetMonitorPoint = environment.targetMonitorPoint else {
         return .skip(.missingTargetMonitor)
     }
-    guard environment.sourceMonitorPoint != targetMonitorPoint else {
-        return .skip(.notCrossMonitor)
-    }
-    return .usePrivate
+    if environment.sourceMonitorPoint != targetMonitorPoint { return .usePrivate }
+    if environment.hasSameAppWindowOnOtherVisibleMonitor { return .usePrivate }
+    return .skip(.notCrossMonitor)
 }
 
 @MainActor
 func privateCrossMonitorFocusEnvironment(for targetWindow: Window) -> PrivateCrossMonitorFocusEnvironment {
     let sourceMonitorPoint = privateCrossMonitorFocusSourceMonitorPoint()
     let targetMonitorPoint = targetWindow.nodeMonitor?.rect.topLeftCorner
+    let hasSameAppWindowOnOtherVisibleMonitor = Workspace.all
+        .filter(\.isVisible)
+        .flatMap(\.allLeafWindowsRecursive)
+        .contains { window in
+            window.windowId != targetWindow.windowId &&
+                window.app.pid == targetWindow.app.pid &&
+                window.nodeMonitor?.rect.topLeftCorner != targetMonitorPoint
+        }
     return PrivateCrossMonitorFocusEnvironment(
         screensHaveSeparateSpaces: NSScreen.screensHaveSeparateSpaces,
         monitorCount: monitors.count,
         sourceMonitorPoint: sourceMonitorPoint,
         targetMonitorPoint: targetMonitorPoint,
+        hasSameAppWindowOnOtherVisibleMonitor: hasSameAppWindowOnOtherVisibleMonitor,
         isDisabled: isPrivateCrossMonitorFocusDisabled(),
     )
 }

@@ -3,6 +3,24 @@ import Carbon
 import XCTest
 
 final class PrivateCrossMonitorFocusTest: XCTestCase {
+    private func environment(
+        screensHaveSeparateSpaces: Bool = true,
+        monitorCount: Int = 2,
+        sourceMonitorPoint: CGPoint? = .zero,
+        targetMonitorPoint: CGPoint? = CGPoint(x: 100, y: 0),
+        hasSameAppWindowOnOtherVisibleMonitor: Bool = false,
+        isDisabled: Bool = false
+    ) -> PrivateCrossMonitorFocusEnvironment {
+        .init(
+            screensHaveSeparateSpaces: screensHaveSeparateSpaces,
+            monitorCount: monitorCount,
+            sourceMonitorPoint: sourceMonitorPoint,
+            targetMonitorPoint: targetMonitorPoint,
+            hasSameAppWindowOnOtherVisibleMonitor: hasSameAppWindowOnOtherVisibleMonitor,
+            isDisabled: isDisabled
+        )
+    }
+
     private func makeDefaults(_ name: String = #function) -> UserDefaults {
         let suiteName = "PrivateCrossMonitorFocusTest.\(name)"
         let defaults = UserDefaults(suiteName: suiteName).unsafelyUnwrapped
@@ -13,12 +31,9 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
 
     func testDecisionSkipsWhenSeparateSpacesDisabled() {
         assertEquals(
-            privateCrossMonitorFocusDecision(for: .init(
+            privateCrossMonitorFocusDecision(for: environment(
                 screensHaveSeparateSpaces: false,
-                monitorCount: 2,
-                sourceMonitorPoint: .zero,
-                targetMonitorPoint: CGPoint(x: 100, y: 0),
-                isDisabled: false
+                hasSameAppWindowOnOtherVisibleMonitor: true
             )),
             .skip(.separateSpacesDisabled),
         )
@@ -26,25 +41,18 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
 
     func testDecisionSkipsOnSingleMonitor() {
         assertEquals(
-            privateCrossMonitorFocusDecision(for: .init(
-                screensHaveSeparateSpaces: true,
+            privateCrossMonitorFocusDecision(for: environment(
                 monitorCount: 1,
-                sourceMonitorPoint: .zero,
-                targetMonitorPoint: CGPoint(x: 100, y: 0),
-                isDisabled: false
+                hasSameAppWindowOnOtherVisibleMonitor: true
             )),
             .skip(.singleMonitor),
         )
     }
 
-    func testDecisionSkipsOnSameMonitor() {
+    func testDecisionSkipsOnSameMonitorWithoutVisibleSameAppAmbiguity() {
         assertEquals(
-            privateCrossMonitorFocusDecision(for: .init(
-                screensHaveSeparateSpaces: true,
-                monitorCount: 2,
-                sourceMonitorPoint: .zero,
-                targetMonitorPoint: .zero,
-                isDisabled: false
+            privateCrossMonitorFocusDecision(for: environment(
+                targetMonitorPoint: .zero
             )),
             .skip(.notCrossMonitor),
         )
@@ -52,25 +60,26 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
 
     func testDecisionSkipsWhenDisabled() {
         assertEquals(
-            privateCrossMonitorFocusDecision(for: .init(
-                screensHaveSeparateSpaces: true,
-                monitorCount: 2,
-                sourceMonitorPoint: .zero,
-                targetMonitorPoint: CGPoint(x: 100, y: 0),
+            privateCrossMonitorFocusDecision(for: environment(
+                hasSameAppWindowOnOtherVisibleMonitor: true,
                 isDisabled: true
             )),
             .skip(.disabled),
         )
     }
 
-    func testDecisionUsesPrivateOnlyForCrossMonitorFocus() {
+    func testDecisionUsesPrivateForCrossMonitorFocus() {
         assertEquals(
-            privateCrossMonitorFocusDecision(for: .init(
-                screensHaveSeparateSpaces: true,
-                monitorCount: 2,
-                sourceMonitorPoint: .zero,
-                targetMonitorPoint: CGPoint(x: 100, y: 0),
-                isDisabled: false
+            privateCrossMonitorFocusDecision(for: environment()),
+            .usePrivate,
+        )
+    }
+
+    func testDecisionUsesPrivateForVisibleSameAppWindowOnOtherMonitor() {
+        assertEquals(
+            privateCrossMonitorFocusDecision(for: environment(
+                targetMonitorPoint: .zero,
+                hasSameAppWindowOnOtherVisibleMonitor: true
             )),
             .usePrivate,
         )
