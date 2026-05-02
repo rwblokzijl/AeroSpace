@@ -149,38 +149,43 @@ Important limitation: current public CLI output does not expose a full recursive
 
 ## Local Branch Workflow
 
-Use a stacked local workflow so changes can be dogfooded together while still producing clean PRs.
+Use a shared-base plus dogfood-merge workflow so changes can be tested together without making independent PR branches depend on each other unnecessarily.
 
 ### Working branch
 
 - Do day-to-day testing and local installs from `local/dogfood-all`.
 - Treat `local/dogfood-all` as disposable integration state, not as an upstream PR branch.
-- After committing a change to its relevant branch, rebase or merge `local/dogfood-all` forward so the installed build can contain all active work.
+- Build `local/dogfood-all` from `origin/main` with explicit merge commits from active PR/local branches.
+- Dogfood may contain local-only docs, debug config, and trace instrumentation commits that are not intended for upstream PRs.
 
 ### PR branches
 
+- `codex/suppression`: shared macOS event suppression base used by multiple PR branches.
 - `codex/carousel-layout`: carousel layout PR.
-- `codex/private-cross-monitor-focus`: private cross-monitor focus PR. Mouse-driven workspace focus fixes belong here when they address the same cross-monitor focus behavior.
-- `codex/trace-debug-instrumentation`: personal trace/debug instrumentation. This is for local investigation and dogfooding, not an upstream PR unless explicitly requested.
+- `codex/private-cross-monitor-focus`: private cross-monitor focus PR. This should be based on `codex/suppression`, parallel to carousel.
+- `local/trace-debug-instrumentation`: personal trace/debug instrumentation. This is for local investigation and dogfooding, not an upstream PR unless explicitly requested.
+- `local/dogfood-all`: integration branch that merges suppression, carousel, private focus, trace, and dogfood-only notes/config.
 
 ### Commit placement
 
 - Do not commit feature work directly on `local/dogfood-all`.
 - Commit each change on the smallest relevant PR branch first.
-- Then replay that branch into `local/dogfood-all` for integrated testing.
+- Then merge that branch into `local/dogfood-all` for integrated testing.
+- Keep carousel and private focus parallel on top of `codex/suppression`; do not stack them on each other.
 - Keep commits separable by concern: carousel behavior, private focus behavior, mouse workspace focus behavior, and trace/debug instrumentation should not be mixed unless explicitly requested.
-- Create new stacked commits without signing. Use `git commit --no-gpg-sign ...` when committing in this workflow. Existing signed commits can be left as-is.
+- Create new commits without signing. Use `git commit --no-gpg-sign ...` when committing in this workflow. Existing signed commits can be left as-is.
 
 ### PR notes
 
 - Maintain branch-specific PR notes under `docs/pr/`.
-- Do not use one shared top-level `PR.md` for stacked branches because rebases will overwrite or conflict on the same file.
+- Do not use one shared top-level `PR.md`; independent branches and dogfood merges should not overwrite each other's PR notes.
 - Use these files:
+  - `docs/pr/suppression.md` for `codex/suppression`, if the suppression base needs separate PR notes
   - `docs/pr/carousel-layout.md` for `codex/carousel-layout`
   - `docs/pr/private-cross-monitor-focus.md` for `codex/private-cross-monitor-focus`
-  - `docs/pr/trace-debug-instrumentation.md` for `codex/trace-debug-instrumentation`
+  - `docs/pr/trace-debug-instrumentation.md` for local dogfood trace/debug notes
 - Each PR note file should describe only that branch's proposed change, not the entire local dogfood stack.
-- When a branch is stacked on another branch, update only that branch's own note file so the diff remains reviewable.
+- When updating a branch, update only that branch's own note file so the diff remains reviewable.
 
 ## Trace Logging
 
