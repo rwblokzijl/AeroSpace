@@ -341,6 +341,102 @@ final class ConfigTest: XCTestCase {
         assertEquals([:], defaultConfig.workspaceToMonitorForceAssignment)
     }
 
+    func testParseOnWorkspaceCreated() {
+        let (parsed, errors) = parseConfig(
+            """
+            [[on-workspace-created]]
+                if.workspace = '2'
+                initial-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace-regex-substring = '^20'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(errors.descriptions, [])
+        assertEquals(parsed.onWorkspaceCreated.count, 2)
+        assertEquals(parsed.initialRootContainerLayout(for: "2").layout, .accordion)
+        assertEquals(parsed.initialRootContainerLayout(for: "201").layout, .tiles)
+    }
+
+    func testOnWorkspaceCreatedUsesFirstMatchingRule() {
+        let (parsed, errors) = parseConfig(
+            """
+            default-root-container-layout = 'tiles'
+
+            [[on-workspace-created]]
+                if.workspace-regex-substring = '^20'
+                initial-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace = '201'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(errors.descriptions, [])
+        assertEquals(parsed.initialRootContainerLayout(for: "201").layout, .accordion)
+    }
+
+    func testOnWorkspaceCreatedFallsBackToGlobalDefault() {
+        let (parsed, errors) = parseConfig(
+            """
+            default-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace = '2'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(errors.descriptions, [])
+        assertEquals(parsed.initialRootContainerLayout(for: "3").layout, .accordion)
+    }
+
+    func testOnWorkspaceCreatedParsesCarouselLayout() {
+        let (parsed, errors) = parseConfig(
+            """
+            default-root-container-layout = 'carousel'
+            default-root-container-carousel-direction = 'tr'
+
+            [[on-workspace-created]]
+                if.workspace = '101'
+                initial-root-container-layout = 'l_carousel'
+
+            [[on-workspace-created]]
+                if.workspace = '102'
+                initial-root-container-layout = 'carousel'
+            """,
+        )
+
+        assertEquals(errors.descriptions, [])
+        assertEquals(parsed.initialRootContainerLayout(for: "101").layout, .carousel)
+        assertEquals(parsed.initialRootContainerLayout(for: "101").carouselDirection, .l)
+        assertEquals(parsed.initialRootContainerLayout(for: "102").layout, .carousel)
+        assertEquals(parsed.initialRootContainerLayout(for: "102").carouselDirection, .tr)
+        assertEquals(parsed.initialRootContainerLayout(for: "103").layout, .carousel)
+        assertEquals(parsed.initialRootContainerLayout(for: "103").carouselDirection, .tr)
+    }
+
+    func testOnWorkspaceCreatedValidationErrors() {
+        let (_, errors) = parseConfig(
+            """
+            [[on-workspace-created]]
+                if.workspace = '2'
+
+            [[on-workspace-created]]
+                if.workspace = '3'
+                initial-root-container-layout = 'floating'
+            """,
+        )
+
+        assertEquals(errors.descriptions, [
+            "on-workspace-created[0]: 'initial-root-container-layout' is mandatory key",
+            "on-workspace-created[1].initial-root-container-layout: Can't parse layout 'floating'",
+        ])
+    }
+
     func testParseOnWindowDetected() {
         let (parsed, errors) = parseConfig(
             """

@@ -127,6 +127,7 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "gaps": Parser(\.gaps, parseGaps),
     "workspace-to-monitor-force-assignment": Parser(\.workspaceToMonitorForceAssignment, parseWorkspaceToMonitorAssignment),
     "on-window-detected": Parser(\.onWindowDetected, parseOnWindowDetectedArray),
+    "on-workspace-created": Parser(\.onWorkspaceCreated, parseOnWorkspaceCreatedArray),
 
     // Deprecated
     "non-empty-workspaces-root-containers-layout-on-startup": Parser(\._nonEmptyWorkspacesRootContainersLayoutOnStartup, parseStartupRootContainerLayout),
@@ -342,13 +343,16 @@ private func parseDefaultRootContainerLayout(
     _ backtrace: TomlBacktrace,
     _ errors: inout [TomlParseError],
 ) -> (layout: Layout, carouselDirection: CarouselDirection)? {
+    parseRootContainerLayout(raw, backtrace).getOrNil(appendErrorTo: &errors)
+}
+
+func parseRootContainerLayout(_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<(layout: Layout, carouselDirection: CarouselDirection)> {
     parseString(raw, backtrace)
         .flatMap { layoutString in
             return layoutString
                 .parseLayoutAndCarouselDirection()
                 .orFailure(.semantic(backtrace, "Can't parse layout '\(layoutString)'"))
         }
-        .getOrNil(appendErrorTo: &errors)
 }
 
 private func skipParsing<T: Sendable>(_ value: T) -> @Sendable (_ raw: TOMLValueConvertible, _ backtrace: TomlBacktrace) -> ParsedToml<T> {

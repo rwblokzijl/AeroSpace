@@ -10,12 +10,13 @@ extension Workspace {
                     case .vertical: .v
                     case .auto: workspaceMonitor.then { $0.width >= $0.height } ? .h : .v
                 }
+                let initialRootContainerLayout = config.initialRootContainerLayout(for: name)
                 return TilingContainer(
                     parent: self,
                     adaptiveWeight: 1,
                     orientation,
-                    config.defaultRootContainerLayout,
-                    carouselDirection: config.defaultRootContainerCarouselDirection,
+                    initialRootContainerLayout.layout,
+                    carouselDirection: initialRootContainerLayout.carouselDirection,
                     index: INDEX_BIND_LAST,
                 )
             case 1:
