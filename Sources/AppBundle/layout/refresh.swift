@@ -130,8 +130,12 @@ private func refresh() async throws {
 
 func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: UnsafeMutableRawPointer?) {
     let notif = notif as String
+    let windowId = ax.containingWindowId()
     Task { @MainActor in
         if !TrayMenuModel.shared.isEnabled { return }
+        if consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) != nil {
+            return
+        }
         scheduleRefreshSession(.ax(notif))
     }
 }
