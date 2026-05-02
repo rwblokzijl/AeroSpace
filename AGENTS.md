@@ -169,6 +169,7 @@ Use a stacked local workflow so changes can be dogfooded together while still pr
 - Commit each change on the smallest relevant PR branch first.
 - Then replay that branch into `local/dogfood-all` for integrated testing.
 - Keep commits separable by concern: carousel behavior, private focus behavior, mouse workspace focus behavior, and trace/debug instrumentation should not be mixed unless explicitly requested.
+- Create new stacked commits without signing. Use `git commit --no-gpg-sign ...` when committing in this workflow. Existing signed commits can be left as-is.
 
 ### PR notes
 
