@@ -40,7 +40,10 @@ func runRefreshSessionBlocking(
             updateTrayText()
             SecureInputPanel.shared.refresh()
             try await normalizeLayoutReason()
-            if shouldLayoutWorkspaces { try await layoutWorkspaces() }
+            if shouldLayoutWorkspaces {
+                try await layoutWorkspaces()
+                try await restackVisibleCarouselsIfNeeded()
+            }
         }
     }
 }
@@ -74,6 +77,7 @@ func runLightSession<T>(
             if focusBefore != focusAfter {
                 focusAfter?.nativeFocus() // syncFocusToMacOs
             }
+            try await restackVisibleCarouselsIfNeeded()
             scheduleRefreshSession(event)
             return result
         }

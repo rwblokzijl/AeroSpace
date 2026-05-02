@@ -12,6 +12,7 @@ public struct FocusCmdArgs: CmdArgs {
 
             "--boundaries": SubArgParser(\.rawBoundaries, upcastSubArgParserFun(parseBoundaries)),
             "--boundaries-action": SubArgParser(\.rawBoundariesAction, upcastSubArgParserFun(parseBoundariesAction)),
+            "--on-carousel": SubArgParser(\.rawOnCarousel, upcastSubArgParserFun(parseOnCarousel)),
             "--wrap-around": trueBoolFlag(\.wrapAroundAlias),
         ],
         posArgs: [ArgParser(\.cardinalOrDfsDirection, upcastArgParserFun(parseCardinalOrDfsDirection))],
@@ -23,6 +24,7 @@ public struct FocusCmdArgs: CmdArgs {
 
     public var rawBoundaries: Boundaries? = nil // todo cover boundaries wrapping with tests
     public var rawBoundariesAction: WhenBoundariesCrossed? = nil
+    public var rawOnCarousel: OnCarousel? = nil
     fileprivate var wrapAroundAlias: Bool = false
     public var dfsIndex: UInt32? = nil
     public var cardinalOrDfsDirection: CardinalOrDfsDirection? = nil
@@ -52,6 +54,10 @@ public struct FocusCmdArgs: CmdArgs {
         case fail = "fail"
         case wrapAroundTheWorkspace = "wrap-around-the-workspace"
         case wrapAroundAllMonitors = "wrap-around-all-monitors"
+    }
+    public enum OnCarousel: String, CaseIterable, Equatable, Sendable {
+        case rotate
+        case leave
     }
 }
 
@@ -91,6 +97,7 @@ extension FocusCmdArgs {
     public var boundariesAction: WhenBoundariesCrossed {
         wrapAroundAlias ? .wrapAroundTheWorkspace : (rawBoundariesAction ?? .stop)
     }
+    public var onCarousel: OnCarousel { rawOnCarousel ?? .rotate }
 }
 
 public func parseFocusCmdArgs(_ args: StrArrSlice) -> ParsedCmd<FocusCmdArgs> {
@@ -112,13 +119,23 @@ public func parseFocusCmdArgs(_ args: StrArrSlice) -> ParsedCmd<FocusCmdArgs> {
         .filter("(dfs-next|dfs-prev) only supports --boundaries workspace") {
             $0.target.isDfsRelative.implies($0.boundaries == .workspace)
         }
+        .filter("--on-carousel only supports directional focus") {
+            if $0.rawOnCarousel == nil {
+                return true
+            }
+            if case .direction = $0.target {
+                return true
+            } else {
+                return false
+            }
+        }
 }
 
 private func parseBoundariesAction(i: SubArgParserInput) -> ParsedCliArgs<FocusCmdArgs.WhenBoundariesCrossed> {
     if let arg = i.nonFlagArgOrNil() {
         return .init(parseEnum(arg, FocusCmdArgs.WhenBoundariesCrossed.self), advanceBy: 1)
     } else {
-        return .fail("<action> is mandatory", advanceBy: 0)
+        return .fail("<carousel-action> is mandatory", advanceBy: 0)
     }
 }
 
@@ -127,5 +144,13 @@ private func parseBoundaries(i: SubArgParserInput) -> ParsedCliArgs<FocusCmdArgs
         return .init(parseEnum(arg, FocusCmdArgs.Boundaries.self), advanceBy: 1)
     } else {
         return .fail("<boundary> is mandatory", advanceBy: 0)
+    }
+}
+
+private func parseOnCarousel(i: SubArgParserInput) -> ParsedCliArgs<FocusCmdArgs.OnCarousel> {
+    if let arg = i.nonFlagArgOrNil() {
+        return .init(parseEnum(arg, FocusCmdArgs.OnCarousel.self), advanceBy: 1)
+    } else {
+        return .fail("<carousel-action> is mandatory", advanceBy: 0)
     }
 }

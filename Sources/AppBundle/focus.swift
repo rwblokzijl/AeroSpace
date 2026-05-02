@@ -71,6 +71,13 @@ struct FrozenFocus: AeroAny, Equatable, Sendable {
     _focus = newFocus.frozen
     let status = newFocus.workspace.workspaceMonitor.setActiveWorkspace(newFocus.workspace)
 
+    var child = newFocus.windowOrNil as TreeNode?
+    while let current = child, let parent = current.parent as? TilingContainer {
+        if parent.layout == .carousel {
+            parent.moveChildToLast(current)
+        }
+        child = parent
+    }
     newFocus.windowOrNil?.markAsMostRecentChild()
     return status
 }
