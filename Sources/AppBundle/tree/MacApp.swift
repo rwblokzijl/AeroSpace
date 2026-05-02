@@ -147,6 +147,17 @@ final class MacApp: AbstractApp {
         }
     }
 
+    @MainActor func nativeRaise(_ windowId: UInt32, registerSuppressedEvents: Bool = true) async throws {
+        if serverArgs.isReadOnly { return }
+        if registerSuppressedEvents {
+            registerSuppressedFocusedWindowChanged(for: [windowId], reason: "nativeRaise")
+        }
+        try await withWindow(windowId) { window, job in
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+            return ()
+        }
+    }
+
     func setAxFrame(_ windowId: UInt32, _ topLeft: CGPoint?, _ size: CGSize?) {
         setFrameJobs.removeValue(forKey: windowId)?.cancel()
         setFrameJobs[windowId] = withWindowAsync(windowId, .cancellable) { [axApp] window, job in

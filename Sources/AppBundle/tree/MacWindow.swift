@@ -113,6 +113,16 @@ final class MacWindow: Window {
         macApp.nativeFocus(windowId)
     }
 
+    @MainActor
+    override func nativeRaise() async throws {
+        try await macApp.nativeRaise(windowId)
+    }
+
+    @MainActor
+    override func nativeRaise(registerSuppressedEvents: Bool) async throws {
+        try await macApp.nativeRaise(windowId, registerSuppressedEvents: registerSuppressedEvents)
+    }
+
     override func closeAxWindow() {
         garbageCollect(skipClosedWindowsCache: true)
         macApp.closeAndUnregisterAxWindow(windowId)
