@@ -82,7 +82,7 @@ For reference, these are the carousel direction variants introduced in this PR:
 
 - Self-induced macOS event suppression:
   - Repeated `AXRaise` calls trigger `AXFocusedWindowChanged` observer callbacks, even when those callbacks do not represent authoritative native focus changes.
-  - I added a suppression registry for self-induced macOS events and used it to suppress the expected `AXFocusedWindowChanged` callbacks caused by our own `AXRaise` calls before they schedule refreshes.
+  - Carousel relies on the shared suppression base branch to suppress the expected `AXFocusedWindowChanged` callbacks caused by our own `AXRaise` calls before they schedule refreshes.
   - Reason for choosing this:
     - localized
     - understandable
