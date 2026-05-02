@@ -2,6 +2,8 @@
 import AppKit
 
 final class TestWindow: Window, CustomStringConvertible {
+    @MainActor static var nativeRaiseWindowIds: [UInt32] = []
+
     private var _rect: Rect?
 
     @MainActor
@@ -38,6 +40,10 @@ final class TestWindow: Window, CustomStringConvertible {
 
     @MainActor override func getAxRect() async throws -> Rect? { // todo change to not Optional
         _rect
+    }
+
+    override func nativeRaise() async throws {
+        Self.nativeRaiseWindowIds.append(windowId)
     }
 
     override func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) {
