@@ -15,55 +15,55 @@ struct LayoutCommand: Command {
         if window.matchesDescription(targetDescription) { return false }
         switch targetDescription {
             case .h_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .v_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, window: window)
             case .h_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .v_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, window: window)
             case .accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, window: window)
             case .tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, window: window)
             case .carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, window: window)
             case .l_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, window: window)
             case .r_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, window: window)
             case .t_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, window: window)
             case .b_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, window: window)
             case .tl_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
             case .tr_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
             case .bl_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
             case .br_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, window: window)
+                return try await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, window: window)
             case .horizontal:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, window: window)
             case .vertical:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, window: window)
             case .left:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, window: window)
             case .right:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, window: window)
             case .top:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, window: window)
             case .bottom:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, window: window)
             case .topLeft:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, window: window)
             case .topRight:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, window: window)
             case .bottomLeft:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, window: window)
             case .bottomRight:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, window: window)
+                return try await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, window: window)
             case .tiling:
                 guard let parent = window.parent else { return false }
                 switch parent.cases {
@@ -115,7 +115,7 @@ struct LayoutCommand: Command {
     targetOrientation: Orientation?,
     targetCarouselDirection: CarouselDirection?,
     window: Window,
-) -> Bool {
+) async throws -> Bool {
     guard let parent = window.parent else { return false }
     switch parent.cases {
         case .tilingContainer(let parent):
@@ -134,7 +134,7 @@ struct LayoutCommand: Command {
                 case .tiles, .accordion:
                     parent.changeOrientation(targetOrientation)
                 case .carousel:
-                    break
+                    try await restackCarouselIfNeeded(parent)
             }
             return true
         case .workspace, .macosMinimizedWindowsContainer, .macosFullscreenWindowsContainer,
