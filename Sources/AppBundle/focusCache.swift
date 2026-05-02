@@ -16,6 +16,9 @@ func getLastKnownNativeFocusedWindowId() -> UInt32? {
         )
         return
     }
+    // Native focus writes can briefly report another window from the same app
+    // before the requested window becomes focused. Don't sync that transient
+    // read back into AeroSpace's logical focus model.
     switch consumeSuppressedNativeFocusObservation(
         observedWindowId: nativeFocused?.windowId,
         appPid: nativeFocused?.app.pid,

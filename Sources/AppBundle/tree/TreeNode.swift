@@ -66,9 +66,17 @@ open class TreeNode: Equatable, AeroAny {
     @MainActor
     @discardableResult
     func bind(to newParent: NonLeafTreeNodeObject, adaptiveWeight: CGFloat, index: Int) -> BindingData? {
+        emitTraceDebugLog("model-bind-request", fields: mergeFocusDebugFields(
+            traceNodeFields(self, prefix: "child"),
+            traceNodeFields(newParent, prefix: "newParent")
+        ).merging([
+            "index": String(index),
+            "adaptiveWeight": String(describing: adaptiveWeight),
+        ]) { _, rhs in rhs })
         let result = unbindIfBound()
 
         if newParent === NilTreeNode.instance {
+            emitTraceDebugLog("model-bind-skipped-nil-parent", fields: traceNodeFields(self, prefix: "child"))
             return result
         }
         let relation = getChildParentRelation(child: self, parent: newParent) // Side effect: verify relation
@@ -92,6 +100,10 @@ open class TreeNode: Equatable, AeroAny {
         // 2. Misbehaved apps that abuse real window as popups https://github.com/nikitabobko/AeroSpace/issues/106 (the
         //    last appeared window, is not necessarily the one that has the focus)
         markAsMostRecentChild()
+        emitTraceDebugLog("model-bind-done", fields: mergeFocusDebugFields(
+            traceNodeFields(self, prefix: "child"),
+            traceNodeFields(newParent, prefix: "parent")
+        ))
         return result
     }
 
@@ -123,12 +135,24 @@ open class TreeNode: Equatable, AeroAny {
         guard count > 1 else { return }
         let normalized = ((steps % count) + count) % count
         guard normalized != 0 else { return }
+        emitTraceDebugLog("model-rotate-children", fields: mergeFocusDebugFields(traceNodeFields(self, prefix: "parent"), [
+            "steps": String(steps),
+            "normalizedSteps": String(normalized),
+            "childrenBefore": _children.map { String(ObjectIdentifier($0).hashValue) }.joined(separator: ","),
+        ]))
         _children = Array(_children.suffix(normalized)) + _children.dropLast(normalized)
+        emitTraceDebugLog("model-rotate-children-done", fields: mergeFocusDebugFields(traceNodeFields(self, prefix: "parent"), [
+            "childrenAfter": _children.map { String(ObjectIdentifier($0).hashValue) }.joined(separator: ","),
+        ]))
     }
 
     @MainActor
     func moveChildToLast(_ child: TreeNode) {
         guard let index = _children.firstIndex(of: child), index != _children.indices.last else { return }
+        emitTraceDebugLog("model-move-child-to-last", fields: mergeFocusDebugFields(
+            traceNodeFields(self, prefix: "parent"),
+            traceNodeFields(child, prefix: "child")
+        ).merging(["fromIndex": String(index)]) { _, rhs in rhs })
         _children.remove(at: index)
         _children.append(child)
     }
@@ -136,6 +160,10 @@ open class TreeNode: Equatable, AeroAny {
     @MainActor
     func rotateChildToLast(_ child: TreeNode) {
         guard let index = _children.firstIndex(of: child), index != _children.indices.last else { return }
+        emitTraceDebugLog("model-rotate-child-to-last", fields: mergeFocusDebugFields(
+            traceNodeFields(self, prefix: "parent"),
+            traceNodeFields(child, prefix: "child")
+        ).merging(["fromIndex": String(index)]) { _, rhs in rhs })
         rotateChildren(by: _children.count - 1 - index)
     }
 

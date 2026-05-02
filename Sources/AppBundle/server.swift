@@ -83,18 +83,29 @@ private func newConnection(_ connection: NWConnection) async { // todo add exit 
         }
         if let command {
             let _answer: Result<ServerAnswer, Error> = await Result {
-                try await runLightSession(.socketServer, token) { () throws in
-                    let env = CmdEnv.init(
-                        windowId: request.windowId.flatMap { $0 },
-                        workspaceName: request.workspace.flatMap { $0 },
-                    )
-                    let cmdResult = try await command.run(env, CmdStdin(request.stdin))
-                    return ServerAnswer(
-                        exitCode: cmdResult.exitCode,
-                        stdout: cmdResult.stdout.joined(separator: "\n"),
-                        stderr: cmdResult.stderr.joined(separator: "\n"),
-                        serverVersionAndHash: serverVersionAndHash,
-                    )
+                try await withTraceDebugContext(root: "socket-request", fields: [
+                    "args": request.args.joined(separator: " "),
+                    "windowId": request.windowId.flatMap { $0 }.map(String.init),
+                    "workspace": request.workspace.flatMap { $0 },
+                ]) {
+                    emitTraceDebugLog("socket-request-received", fields: [
+                        "args": request.args.joined(separator: " "),
+                        "windowId": request.windowId.flatMap { $0 }.map(String.init),
+                        "workspace": request.workspace.flatMap { $0 },
+                    ])
+                    return try await runLightSession(.socketServer, token) { () throws in
+                        let env = CmdEnv.init(
+                            windowId: request.windowId.flatMap { $0 },
+                            workspaceName: request.workspace.flatMap { $0 },
+                        )
+                        let cmdResult = try await command.run(env, CmdStdin(request.stdin))
+                        return ServerAnswer(
+                            exitCode: cmdResult.exitCode,
+                            stdout: cmdResult.stdout.joined(separator: "\n"),
+                            stderr: cmdResult.stderr.joined(separator: "\n"),
+                            serverVersionAndHash: serverVersionAndHash,
+                        )
+                    }
                 }
             }
             var answer = _answer.getOrNil() ??
