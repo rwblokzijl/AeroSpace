@@ -561,6 +561,43 @@ Examples of automations:
     run = 'layout floating'
 ----
 
+[#on-workspace-created-callback]
+=== 'on-workspace-created' callback
+
+You can use `on-workspace-created` to configure the initial root container layout for matching workspaces.
+
+[source,toml]
+----
+[[on-workspace-created]]
+    if.workspace = '2'
+    initial-root-container-layout = 'accordion'
+
+[[on-workspace-created]]
+    if.workspace-regex-substring = '^20'
+    initial-root-container-layout = 'tiles'
+----
+
+The rules are processed in the order they are declared.
+The first matching rule wins.
+If no rule matches, AeroSpace uses `default-root-container-layout`.
+
+`initial-root-container-layout` is applied only when AeroSpace creates the workspace's root tiling container.
+It does not rewrite existing workspace layouts.
+
+Available workspace conditions are:
+
+[cols="1,2"]
+|===
+|Condition TOML key |Condition description
+
+|`if.workspace`
+|Workspace name exact match
+
+|`if.workspace-regex-substring`
+|Workspace name case insensitive regex substring
+
+|===
+
 [#on-focus-changed-callbacks]
 === 'on-focus-changed' callbacks
 
