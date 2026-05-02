@@ -6,11 +6,29 @@
 
 ## Implementation choices
 
-- Use the private path only for the existing cross-monitor / separate-spaces scenario
+- Use the private path for the existing separate-spaces focus ambiguity:
+  - target window is on another monitor, or
+  - another same-app window is visible on another monitor while focusing the target window
 - After the private front call, prefer a key-window repair primitive over the older public AX/AppKit follow-up
 - Reuse the remembered last native focused same-app window id when available
 - Keep the read-back suppression logic; it still addresses a real write-then-bad-read race
 - Build on the shared suppression base branch for generic self-induced AX event suppression
+
+## Scope refinement from dogfood testing
+
+Issue `#101` was originally framed as a cross-monitor bug: when the same app has windows on different monitors/workspaces, switching to a workspace can focus the wrong same-app window. The maintainer's proposed private-API scope was intentionally narrow: only use it when "Displays have separate Spaces" is enabled and the target window is on a different monitor.
+
+Dogfood testing found a slightly broader version of the same failure. Switching from workspace `4` to workspace `1` targeted the correct Work Brave window on workspace `1`, but the public focus path later accepted an `AXFocusedWindowChanged` for a Personal Brave window on visible workspace `201`. From AeroSpace's source/target monitor check this was not a cross-monitor focus, so the branch used the public path. From macOS/Brave's perspective, however, the app activation was still ambiguous because another same-process Brave window was visible on another monitor.
+
+The updated assumption is: the private path is needed when public app activation can choose another visible same-app window. The guard is therefore broader than "target monitor differs from source monitor", but still narrower than "every multi-window app":
+
+- keep the existing crash guard and disabled UserDefaults fallback
+- require `NSScreen.screensHaveSeparateSpaces`
+- require more than one monitor
+- use the private path when the target monitor differs from the source monitor
+- also use the private path when another same-app window is visible on a different monitor
+
+Same-monitor multi-window cases without another visible same-app window on a different monitor still use the public path. That keeps the private API surface close to the observed failure mode instead of making all multi-window focus private by default.
 
 ## Tried and did not work reliably
 
