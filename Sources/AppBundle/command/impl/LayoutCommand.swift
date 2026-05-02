@@ -42,55 +42,55 @@ struct LayoutCommand: Command {
         }
         switch targetDescription {
             case .h_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .v_accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: .v, targetCarouselDirection: nil, node: node)
             case .h_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .v_tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: .v, targetCarouselDirection: nil, node: node)
             case .accordion:
-                return changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .accordion, targetOrientation: nil, targetCarouselDirection: nil, node: node)
             case .tiles:
-                return changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .tiles, targetOrientation: nil, targetCarouselDirection: nil, node: node)
             case .carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: nil, node: node)
             case .l_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .l, node: node)
             case .r_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .r, node: node)
             case .t_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .t, node: node)
             case .b_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .b, node: node)
             case .tl_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
             case .tr_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
             case .bl_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
             case .br_carousel:
-                return changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, node: node)
+                return await changeTilingLayout(io, targetLayout: .carousel, targetOrientation: nil, targetCarouselDirection: .br, node: node)
             case .horizontal:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: .h, targetCarouselDirection: nil, node: node)
             case .vertical:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: .v, targetCarouselDirection: nil, node: node)
             case .left:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .l, node: node)
             case .right:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .r, node: node)
             case .top:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .t, node: node)
             case .bottom:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .b, node: node)
             case .topLeft:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tl, node: node)
             case .topRight:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .tr, node: node)
             case .bottomLeft:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .bl, node: node)
             case .bottomRight:
-                return changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, node: node)
+                return await changeTilingLayout(io, targetLayout: nil, targetOrientation: nil, targetCarouselDirection: .br, node: node)
             case .tiling:
                 guard let window = target.windowOrNil else { return .fail(io.err(noWindowIsFocused)) }
                 switch node {
@@ -122,7 +122,7 @@ struct LayoutCommand: Command {
     targetOrientation: Orientation?,
     targetCarouselDirection: CarouselDirection?,
     node: ConventionalWindowParentCases,
-) -> BinaryExitCode {
+) async -> BinaryExitCode {
     switch node {
         case .floatingWindowsContainer:
             return .fail(io.err("The window is non-tiling"))
@@ -142,7 +142,11 @@ struct LayoutCommand: Command {
                 case .tiles, .accordion:
                     parent.changeOrientation(targetOrientation)
                 case .carousel:
-                    break
+                    do {
+                        try await restackCarouselIfNeeded(parent)
+                    } catch {
+                        return .fail(io.err(bugPrompt()))
+                    }
             }
             return .succ
     }

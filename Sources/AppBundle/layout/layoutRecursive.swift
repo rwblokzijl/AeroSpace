@@ -283,7 +283,7 @@ private func performSuppressedRaiseSequence(_ windowIds: [UInt32], reason: Strin
 }
 
 @MainActor
-private func restackCarouselIfNeeded(_ container: TilingContainer) async throws {
+func restackCarouselIfNeeded(_ container: TilingContainer) async throws {
     guard container.layout == .carousel else { return }
     let desiredOrder = desiredCarouselOrder(for: container)
     guard desiredOrder.count > 1 else { return }
