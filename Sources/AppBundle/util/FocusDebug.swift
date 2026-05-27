@@ -7,6 +7,15 @@ import os
 
 private let focusDebugLogger = Logger(subsystem: aeroSpaceAppId, category: "FocusDebug")
 
+struct FocusDebugAxEventContext: Sendable {
+    let notification: String
+    let windowId: UInt32?
+}
+
+enum FocusDebugAxEvent {
+    @TaskLocal static var current: FocusDebugAxEventContext?
+}
+
 func emitFocusDebugLog(
     _ event: String,
     fields: [String: String?] = [:],
@@ -54,6 +63,8 @@ func focusDebugFields(
     return [
         "windowId": windowId.map(String.init),
         "notification": notification,
+        "axEventWindowId": FocusDebugAxEvent.current?.windowId.map(String.init),
+        "axEventNotification": FocusDebugAxEvent.current?.notification,
         "reason": reason,
         "app": appId,
         "logicalWindowId": logicalWindow.map { String($0.windowId) },

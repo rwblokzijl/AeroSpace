@@ -8,6 +8,7 @@ private var activeRefreshTask: Task<(), any Error>? = nil
 func scheduleRefreshSession(
     _ event: RefreshSessionEvent,
     optimisticallyPreLayoutWorkspaces: Bool = false,
+    focusDebugAxEvent: FocusDebugAxEventContext? = FocusDebugAxEvent.current,
 ) {
     let hadActiveRefresh = activeRefreshTask != nil
     activeRefreshTask?.cancel()
@@ -15,10 +16,14 @@ func scheduleRefreshSession(
         "event": String(describing: event),
         "optimisticPreLayout": String(optimisticallyPreLayoutWorkspaces),
         "cancelledPrevious": String(hadActiveRefresh),
+        "axEventWindowId": focusDebugAxEvent?.windowId.map(String.init),
+        "axEventNotification": focusDebugAxEvent?.notification,
     ])
     activeRefreshTask = Task { @MainActor in
-        try checkCancellation()
-        try await runRefreshSessionBlocking(event, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces)
+        try await FocusDebugAxEvent.$current.withValue(focusDebugAxEvent) {
+            try checkCancellation()
+            try await runRefreshSessionBlocking(event, optimisticallyPreLayoutWorkspaces: optimisticallyPreLayoutWorkspaces)
+        }
     }
 }
 
@@ -215,7 +220,10 @@ func refreshObs(_ obs: AXObserver, ax: AXUIElement, notif: CFString, data: Unsaf
             }
             emitFocusDebugLog("ax-event-scheduled", fields: focusDebugFields(windowId: windowId, notification: notif))
             emitTraceDebugLog("ax-event-scheduled", fields: ["windowId": windowId.map(String.init), "notification": notif])
-            scheduleRefreshSession(.ax(notif))
+            scheduleRefreshSession(
+                .ax(notif),
+                focusDebugAxEvent: FocusDebugAxEventContext(notification: notif, windowId: windowId),
+            )
         }
     }
 }
