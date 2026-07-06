@@ -45,7 +45,7 @@ final class TestWindow: Window, CustomStringConvertible {
 
     override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { isMacosFullscreenForTest }
 
-    override func nativeRaise() async throws {
+    @MainActor override func nativeRaise() async throws {
         Self.nativeRaiseWindowIds.append(windowId)
     }
 
@@ -54,7 +54,4 @@ final class TestWindow: Window, CustomStringConvertible {
         _rect = Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height)
     }
 
-    override func setAxFrameBlocking(_ topLeft: CGPoint?, _ size: CGSize?) async throws {
-        setAxFrame(topLeft, size)
-    }
 }

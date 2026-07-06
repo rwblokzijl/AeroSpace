@@ -25,9 +25,9 @@ final class CarouselLayoutTest: XCTestCase {
         let window2 = workspace.rootTilingContainer.children[1] as! TestWindow
         let window3 = workspace.rootTilingContainer.children[2] as! TestWindow
 
-        let rect1 = try await window1.getAxRect().orDie()
-        let rect2 = try await window2.getAxRect().orDie()
-        let rect3 = try await window3.getAxRect().orDie()
+        let rect1 = try await window1.getAxRect(.cancellable).orDie()
+        let rect2 = try await window2.getAxRect(.cancellable).orDie()
+        let rect3 = try await window3.getAxRect(.cancellable).orDie()
 
         XCTAssertTrue(rect1.topLeftX < rect2.topLeftX && rect2.topLeftX < rect3.topLeftX)
         XCTAssertTrue(rect1.topLeftY < rect2.topLeftY && rect2.topLeftY < rect3.topLeftY)
@@ -54,7 +54,7 @@ final class CarouselLayoutTest: XCTestCase {
 
         for child in workspace.rootTilingContainer.children {
             let window = child as! TestWindow
-            let rect = try await window.getAxRect().orDie()
+            let rect = try await window.getAxRect(.cancellable).orDie()
             XCTAssertTrue(rect.width >= 1)
             XCTAssertTrue(rect.height >= 1)
         }
@@ -76,8 +76,8 @@ final class CarouselLayoutTest: XCTestCase {
 
         let window1 = workspace.rootTilingContainer.children[0] as! TestWindow
         let window2 = workspace.rootTilingContainer.children[1] as! TestWindow
-        let rect1 = try await window1.getAxRect().orDie()
-        let rect2 = try await window2.getAxRect().orDie()
+        let rect1 = try await window1.getAxRect(.cancellable).orDie()
+        let rect2 = try await window2.getAxRect(.cancellable).orDie()
 
         assertEquals(rect2.topLeftX - rect1.topLeftX, 60)
         assertEquals(rect2.topLeftY - rect1.topLeftY, 10)
