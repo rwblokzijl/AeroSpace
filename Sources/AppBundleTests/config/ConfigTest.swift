@@ -323,7 +323,7 @@ final class ConfigTest: XCTestCase {
     }
 
     func testParseOnWorkspaceCreated() {
-        let (parsed, errors) = parseConfig(
+        let result = parseConfig(
             """
             [[on-workspace-created]]
                 if.workspace = '2'
@@ -335,14 +335,14 @@ final class ConfigTest: XCTestCase {
             """,
         )
 
-        assertEquals(errors.descriptions, [])
-        assertEquals(parsed.onWorkspaceCreated.count, 2)
-        assertEquals(parsed.initialRootContainerLayout(for: "2"), .accordion)
-        assertEquals(parsed.initialRootContainerLayout(for: "201"), .tiles)
+        assertEquals(result.errors, [])
+        assertEquals(result.config.onWorkspaceCreated.count, 2)
+        assertEquals(result.config.initialRootContainerLayout(for: "2"), .accordion)
+        assertEquals(result.config.initialRootContainerLayout(for: "201"), .tiles)
     }
 
     func testOnWorkspaceCreatedUsesFirstMatchingRule() {
-        let (parsed, errors) = parseConfig(
+        let result = parseConfig(
             """
             default-root-container-layout = 'tiles'
 
@@ -356,12 +356,12 @@ final class ConfigTest: XCTestCase {
             """,
         )
 
-        assertEquals(errors.descriptions, [])
-        assertEquals(parsed.initialRootContainerLayout(for: "201"), .accordion)
+        assertEquals(result.errors, [])
+        assertEquals(result.config.initialRootContainerLayout(for: "201"), .accordion)
     }
 
     func testOnWorkspaceCreatedFallsBackToGlobalDefault() {
-        let (parsed, errors) = parseConfig(
+        let result = parseConfig(
             """
             default-root-container-layout = 'accordion'
 
@@ -371,12 +371,12 @@ final class ConfigTest: XCTestCase {
             """,
         )
 
-        assertEquals(errors.descriptions, [])
-        assertEquals(parsed.initialRootContainerLayout(for: "3"), .accordion)
+        assertEquals(result.errors, [])
+        assertEquals(result.config.initialRootContainerLayout(for: "3"), .accordion)
     }
 
     func testOnWorkspaceCreatedValidationErrors() {
-        let (_, errors) = parseConfig(
+        let result = parseConfig(
             """
             [[on-workspace-created]]
                 if.workspace = '2'
@@ -387,9 +387,9 @@ final class ConfigTest: XCTestCase {
             """,
         )
 
-        assertEquals(errors.descriptions, [
-            "on-workspace-created[0]: 'initial-root-container-layout' is mandatory key",
-            "on-workspace-created[1].initial-root-container-layout: Can't parse layout 'floating'",
+        assertEquals(result.strErrors, [
+            "[ERROR] on-workspace-created[0]: 'initial-root-container-layout' is mandatory key",
+            "[ERROR] on-workspace-created[1].initial-root-container-layout: Can't parse layout 'floating'",
         ])
     }
 

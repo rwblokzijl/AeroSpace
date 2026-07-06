@@ -72,15 +72,17 @@ private func parseWorkspaceCreatedCallback(_ raw: OrderedJson, _ backtrace: Conf
 }
 
 private func parseInitialRootContainerLayout(_ raw: OrderedJson, _ backtrace: ConfigBacktrace) -> ResOrConfigParseDiagnostic<Layout> {
-    parseLayout(raw, backtrace)
+    parseString(raw, backtrace)
+        .flatMap { $0.parseLayout().toResult(.init(backtrace, "Can't parse layout '\($0)'")) }
 }
 
 extension WorkspaceCreatedCallback {
+    @MainActor
     func matches(workspaceName: String) -> Bool {
         if let workspace = matcher.workspace, workspace != workspaceName {
             return false
         }
-        if let regex = matcher.workspaceRegexSubstring, !workspaceName.contains(regex) {
+        if let regex = matcher.workspaceRegexSubstring, !workspaceName.contains(caseInsensitiveRegex: regex) {
             return false
         }
         return true
@@ -88,6 +90,7 @@ extension WorkspaceCreatedCallback {
 }
 
 extension Config {
+    @MainActor
     func initialRootContainerLayout(for workspaceName: String) -> Layout {
         onWorkspaceCreated.first { $0.matches(workspaceName: workspaceName) }?.initialRootContainerLayout
             ?? defaultRootContainerLayout
