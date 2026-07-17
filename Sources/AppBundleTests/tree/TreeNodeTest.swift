@@ -86,4 +86,32 @@ final class TreeNodeTest: XCTestCase {
         workspace.normalizeContainers()
         XCTAssertTrue(workspace.rootTilingContainer.children.singleOrNil() is TestWindow)
     }
+
+    func testOnWorkspaceCreatedSetsInitialRootContainerLayout() {
+        config.onWorkspaceCreated = [
+            WorkspaceCreatedCallback(
+                matcher: WorkspaceCreatedCallbackMatcher(workspace: name),
+                rawInitialRootContainerLayout: .accordion,
+            ),
+        ]
+
+        let workspace = Workspace.get(byName: name)
+        assertEquals(workspace.rootTilingContainer.layout, .accordion)
+    }
+
+    func testOnWorkspaceCreatedDoesNotOverwriteExistingRootContainer() {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        assertEquals(root.layout, .tiles)
+
+        config.onWorkspaceCreated = [
+            WorkspaceCreatedCallback(
+                matcher: WorkspaceCreatedCallbackMatcher(workspace: name),
+                rawInitialRootContainerLayout: .accordion,
+            ),
+        ]
+
+        assertEquals(workspace.rootTilingContainer, root)
+        assertEquals(workspace.rootTilingContainer.layout, .tiles)
+    }
 }

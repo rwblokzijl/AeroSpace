@@ -29,6 +29,12 @@ accordion-padding = 30
 # Possible values: tiles|accordion
 default-root-container-layout = 'tiles'
 
+# You can override the initial layout for specific workspaces.
+# The first matching rule wins.
+# [[on-workspace-created]]
+# if.workspace = '2'
+# initial-root-container-layout = 'accordion'
+
 # Possible values: horizontal|vertical|auto
 # 'auto' means: wide monitor (anything wider than high) gets horizontal orientation,
 #               tall monitor (anything higher than wide) gets vertical orientation

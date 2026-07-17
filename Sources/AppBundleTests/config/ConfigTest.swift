@@ -322,6 +322,77 @@ final class ConfigTest: XCTestCase {
         assertEquals([:], defaultConfig.workspaceToMonitorForceAssignment)
     }
 
+    func testParseOnWorkspaceCreated() {
+        let result = parseConfig(
+            """
+            [[on-workspace-created]]
+                if.workspace = '2'
+                initial-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace-regex-substring = '^20'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(result.errors, [])
+        assertEquals(result.config.onWorkspaceCreated.count, 2)
+        assertEquals(result.config.initialRootContainerLayout(for: "2"), .accordion)
+        assertEquals(result.config.initialRootContainerLayout(for: "201"), .tiles)
+    }
+
+    func testOnWorkspaceCreatedUsesFirstMatchingRule() {
+        let result = parseConfig(
+            """
+            default-root-container-layout = 'tiles'
+
+            [[on-workspace-created]]
+                if.workspace-regex-substring = '^20'
+                initial-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace = '201'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(result.errors, [])
+        assertEquals(result.config.initialRootContainerLayout(for: "201"), .accordion)
+    }
+
+    func testOnWorkspaceCreatedFallsBackToGlobalDefault() {
+        let result = parseConfig(
+            """
+            default-root-container-layout = 'accordion'
+
+            [[on-workspace-created]]
+                if.workspace = '2'
+                initial-root-container-layout = 'tiles'
+            """,
+        )
+
+        assertEquals(result.errors, [])
+        assertEquals(result.config.initialRootContainerLayout(for: "3"), .accordion)
+    }
+
+    func testOnWorkspaceCreatedValidationErrors() {
+        let result = parseConfig(
+            """
+            [[on-workspace-created]]
+                if.workspace = '2'
+
+            [[on-workspace-created]]
+                if.workspace = '3'
+                initial-root-container-layout = 'floating'
+            """,
+        )
+
+        assertEquals(result.strErrors, [
+            "[ERROR] on-workspace-created[0]: 'initial-root-container-layout' is mandatory key",
+            "[ERROR] on-workspace-created[1].initial-root-container-layout: Can't parse layout 'floating'",
+        ])
+    }
+
     func testParseOnWindowDetected() {
         let result = parseConfig(
             """
