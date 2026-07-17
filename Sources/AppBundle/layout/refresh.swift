@@ -140,10 +140,16 @@ private func refresh() async throws {
     Workspace.garbageCollectUnusedWorkspaces()
 }
 
-func refreshObs(_: AXObserver, _: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
+func refreshObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
     let notif = notif as String
+    let windowId = notif == kAXFocusedWindowChangedNotification
+        ? ax.get(Ax.focusedWindowAttr)?.windowId
+        : ax.containingWindowId()
     Task.startUnstructured { @MainActor in
         if !TrayMenuModel.shared.isEnabled { return }
+        if consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) != nil {
+            return
+        }
         scheduleCancellableCompleteRefreshSession(.ax(notif))
     }
 }
