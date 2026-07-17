@@ -268,8 +268,21 @@ func deriveOrderAfterNativeFocus(currentOrder: [UInt32], focusedWindowId: UInt32
 }
 
 @MainActor
-private func desiredCarouselOrder(for container: TilingContainer) -> [UInt32] {
-    container.children.reversed().flatMap { $0.allLeafWindowsRecursive }.map(\.windowId)
+func desiredCarouselOrder(for container: TilingContainer) -> [UInt32] {
+    desiredNativeOrder(in: container)
+}
+
+@MainActor
+private func desiredNativeOrder(in node: TreeNode) -> [UInt32] {
+    switch node.tilingTreeNodeCasesOrDie() {
+        case .window(let window):
+            return [window.windowId]
+        case .tilingContainer(let container):
+            let children = container.layout == .carousel
+                ? Array(container.children.reversed())
+                : container.children
+            return children.flatMap(desiredNativeOrder)
+    }
 }
 
 @MainActor
@@ -294,21 +307,17 @@ func restackCarouselIfNeeded(_ container: TilingContainer) async throws {
 }
 
 @MainActor
-private func allCarouselContainers(in node: TreeNode) -> [TilingContainer] {
-    var result: [TilingContainer] = []
+func outermostCarouselContainers(in node: TreeNode) -> [TilingContainer] {
     if let container = node as? TilingContainer, container.layout == .carousel {
-        result.append(container)
+        return [container]
     }
-    for child in node.children {
-        result += allCarouselContainers(in: child)
-    }
-    return result
+    return node.children.flatMap(outermostCarouselContainers)
 }
 
 @MainActor
 func restackVisibleCarouselsIfNeeded() async throws {
     for workspace in Workspace.all where workspace.isVisible {
-        for container in allCarouselContainers(in: workspace.rootTilingContainer) {
+        for container in outermostCarouselContainers(in: workspace.rootTilingContainer) {
             try await restackCarouselIfNeeded(container)
         }
     }

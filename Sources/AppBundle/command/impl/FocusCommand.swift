@@ -194,9 +194,12 @@ private extension TreeNode {
                         ? tilingParent.children.count
                         : 0
                 case .carousel:
-                    center.getProjection(tilingParent.orientation) >= targetCenter.getProjection(tilingParent.orientation)
-                        ? tilingParent.children.count
-                        : 0
+                    carouselInsertionIndex(
+                        center: center,
+                        targetCenter: targetCenter,
+                        direction: tilingParent.carouselDirection,
+                        childCount: tilingParent.children.count,
+                    )
             }
         } else {
             index = 0
@@ -219,6 +222,18 @@ private extension TreeNode {
         floating.window.bind(to: floating.tilingParent, adaptiveWeight: 1, index: floating.index)
     }
     return floatingWindows
+}
+
+func carouselInsertionIndex(
+    center: CGPoint,
+    targetCenter: CGPoint,
+    direction: CarouselDirection,
+    childCount: Int,
+) -> Int {
+    let step = direction.stepDirection
+    let delta = center - targetCenter
+    let isTowardBack = delta.x * step.x + delta.y * step.y > 0
+    return isTowardBack ? 0 : childCount
 }
 
 @MainActor private func restoreFloatingWindows(floatingWindows: [FloatingWindowData], workspace: Workspace) {

@@ -362,4 +362,15 @@ final class LayoutCommandTest: XCTestCase {
         assertEquals(workspace.rootTilingContainer.layout, .carousel)
         assertEquals(TestWindow.nativeRaiseWindowIds, [1, 2, 3])
     }
+
+    func testCarouselRejectsRetainedTileOrientation() async {
+        let root = Workspace.get(byName: name).rootTilingContainer
+        root.layout = .carousel
+        assertEquals(TestWindow.new(id: 1, parent: root).focusWindow(), true)
+
+        let result = await parseCommand("layout horizontal").cmdOrDie.run(.defaultEnv, .emptyStdin)
+
+        assertEquals(result.exitCode.rawValue, 2)
+        assertEquals(root.layout, .carousel)
+    }
 }

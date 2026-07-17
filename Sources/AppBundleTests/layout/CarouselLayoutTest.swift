@@ -83,6 +83,30 @@ final class CarouselLayoutTest: XCTestCase {
         assertEquals(rect2.topLeftY - rect1.topLeftY, 10)
     }
 
+    func testCarouselHitTestingFindsExposedRearWindow() async throws {
+        config.carouselPaddingHorizontal = 40
+        let workspace = Workspace.get(byName: name)
+        workspace.rootTilingContainer.layout = .carousel
+        workspace.rootTilingContainer.carouselDirection = .l
+        workspace.rootTilingContainer.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TestWindow.new(id: 2, parent: $0)
+            TestWindow.new(id: 3, parent: $0)
+        }
+        try await workspace.layoutWorkspace()
+
+        let rearRect = workspace.rootTilingContainer.children[1].lastAppliedLayoutPhysicalRect.orDie()
+        let frontRect = workspace.rootTilingContainer.children[2].lastAppliedLayoutPhysicalRect.orDie()
+        let exposedPoint = CGPoint(x: (rearRect.minX + frontRect.minX) / 2, y: rearRect.center.y)
+
+        XCTAssertTrue(rearRect.contains(exposedPoint))
+        XCTAssertFalse(frontRect.contains(exposedPoint))
+        assertEquals(
+            exposedPoint.findWindowRecursively(in: workspace.rootTilingContainer, virtual: false, fullscreenCoversAll: false)?.windowId,
+            2,
+        )
+    }
+
     // MARK: - Restack planning
 
     func testCarouselRestackPlanningReturnsEmptySequenceWhenOrderAlreadyMatches() {
@@ -111,5 +135,23 @@ final class CarouselLayoutTest: XCTestCase {
             deriveOrderAfterNativeFocus(currentOrder: [42517, 136, 148, 165], focusedWindowId: 165),
             [165, 42517, 136, 148],
         )
+    }
+
+    func testRestackTreatsNestedCarouselsAsOneStack() {
+        let workspace = Workspace.get(byName: name)
+        let root = workspace.rootTilingContainer
+        root.layout = .carousel
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            TilingContainer.newHTiles(parent: $0, adaptiveWeight: 1).apply {
+                $0.layout = .carousel
+                TestWindow.new(id: 2, parent: $0)
+                TestWindow.new(id: 3, parent: $0)
+            }
+            TestWindow.new(id: 4, parent: $0)
+        }
+
+        assertEquals(outermostCarouselContainers(in: root), [root])
+        assertEquals(desiredCarouselOrder(for: root), [4, 3, 2, 1])
     }
 }

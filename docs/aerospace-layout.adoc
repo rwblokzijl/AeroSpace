@@ -29,7 +29,6 @@ If several arguments are supplied then finds the first argument that doesn't des
 * Change orientation but preserve layout: `horizontal|vertical` (only for `tiles` and `accordion`)
 * Change carousel direction but preserve layout: `left|right|top|bottom|top-left|top-right|bottom-left|bottom-right` (only for `carousel`)
 * Toggle floating/tiling mode: `tiling|floating`
-* Toggle sticky mode (floating window visible on all workspaces): `sticky`
 
 Carousel variants expose a specific edge or corner of the windows behind the frontmost one:
 
@@ -65,8 +64,10 @@ include::./util/conditional-arguments-header.adoc[]
 Possible values:
 +
 * `h_tiles|v_tiles|h_accordion|v_accordion` - Change both tiling layout and orientation in one go
-* `tiles|accordion` - Change tiling layout but preserve orientation
+* `tiles|accordion|carousel` - Change tiling layout but preserve orientation or carousel direction
+* `l_carousel|r_carousel|t_carousel|b_carousel|tl_carousel|tr_carousel|bl_carousel|br_carousel` - Change carousel layout and direction in one go
 * `horizontal|vertical` - Change orientation but preserve layout
+* `left|right|top|bottom|top-left|top-right|bottom-left|bottom-right` - Change carousel direction but preserve layout
 * `tiling|floating` - Toggle between floating/tiling mode
 +
 If several `<target-layout>` are supplied, then the first one that doesn't describe the currently active layout is applied.

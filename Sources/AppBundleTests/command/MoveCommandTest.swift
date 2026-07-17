@@ -48,6 +48,23 @@ final class MoveCommandTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_tiles([.window(2), .window(1)]))
     }
 
+    func testMoveInCarouselUsesCarouselDirectionInsteadOfRetainedOrientation() async {
+        let root = Workspace.get(byName: name).rootTilingContainer
+        root.layout = .carousel
+        root.carouselDirection = .t
+        root.apply {
+            TestWindow.new(id: 1, parent: $0)
+            assertEquals(TestWindow.new(id: 2, parent: $0).focusWindow(), true)
+            TestWindow.new(id: 3, parent: $0)
+        }
+
+        let result = await parseCommand("move up --on-carousel rotate").cmdOrDie.run(.defaultEnv, .emptyStdin)
+
+        assertEquals(result.exitCode.rawValue, 0)
+        assertEquals(root.layout, .carousel)
+        assertEquals(root.children.compactMap { ($0 as? Window)?.windowId }, [2, 1, 3])
+    }
+
     func testMove_swapWindows() async {
         let root = Workspace.get(byName: name).rootTilingContainer.apply {
             assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)

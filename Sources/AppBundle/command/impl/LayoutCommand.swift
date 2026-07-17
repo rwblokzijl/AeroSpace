@@ -166,8 +166,8 @@ extension ConventionalWindowParentCases {
             case .tr_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .tr } == true
             case .bl_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .bl } == true
             case .br_carousel: tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .br } == true
-            case .horizontal:  tilingContainerOrNil?.orientation == .h
-            case .vertical:    tilingContainerOrNil?.orientation == .v
+            case .horizontal:  tilingContainerOrNil.map { $0.layout != .carousel && $0.orientation == .h } == true
+            case .vertical:    tilingContainerOrNil.map { $0.layout != .carousel && $0.orientation == .v } == true
             case .left:        tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .l } == true
             case .right:       tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .r } == true
             case .top:         tilingContainerOrNil.map { $0.layout == .carousel && $0.carouselDirection == .t } == true
