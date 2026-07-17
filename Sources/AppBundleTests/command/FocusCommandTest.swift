@@ -282,4 +282,17 @@ final class FocusCommandTest: XCTestCase {
         assertEquals(await parseCommand("focus --boundaries-action wrap-around-the-workspace dfs-next").cmdOrDie.run(.defaultEnv, .emptyStdin).exitCode.rawValue, 0)
         assertEquals(focus.windowOrNil?.windowId, 1)
     }
+
+    func testCarouselInsertionUsesDirectionVector() {
+        let target = CGPoint(x: 100, y: 100)
+
+        assertEquals(
+            carouselInsertionIndex(center: CGPoint(x: 50, y: 50), targetCenter: target, direction: .tl, childCount: 3),
+            0,
+        )
+        assertEquals(
+            carouselInsertionIndex(center: CGPoint(x: 150, y: 150), targetCenter: target, direction: .tl, childCount: 3),
+            3,
+        )
+    }
 }

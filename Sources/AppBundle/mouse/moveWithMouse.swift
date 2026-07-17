@@ -107,8 +107,11 @@ extension CGPoint {
                 tree.children.first(where: {
                     (virtual ? $0.lastAppliedLayoutVirtualRect : $0.lastAppliedLayoutPhysicalRect)?.contains(point) == true
                 })
-            case .accordion:
-                tree.mostRecentChild
+            case .accordion, .carousel:
+                ([tree.mostRecentChild].compactMap { $0 } + tree.children.reversed().filter { $0 != tree.mostRecentChild })
+                    .first(where: {
+                        (virtual ? $0.lastAppliedLayoutVirtualRect : $0.lastAppliedLayoutPhysicalRect)?.contains(point) == true
+                    })
         }
         guard let target else { return nil }
         return switch target.tilingTreeNodeCasesOrDie() {

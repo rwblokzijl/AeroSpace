@@ -2,6 +2,8 @@
 import AppKit
 
 final class TestWindow: Window, CustomStringConvertible {
+    @MainActor static var nativeRaiseWindowIds: [UInt32] = []
+
     private var _rect: Rect?
     var isMacosFullscreenForTest = false
 
@@ -42,4 +44,14 @@ final class TestWindow: Window, CustomStringConvertible {
     }
 
     override func isMacosFullscreen(_ cm: CancellationMode) async throws -> Bool { isMacosFullscreenForTest }
+
+    @MainActor override func nativeRaise() async throws {
+        Self.nativeRaiseWindowIds.append(windowId)
+    }
+
+    override func setAxFrame(_ topLeft: CGPoint?, _ size: CGSize?) {
+        guard let topLeft, let size else { return }
+        _rect = Rect(topLeftX: topLeft.x, topLeftY: topLeft.y, width: size.width, height: size.height)
+    }
+
 }

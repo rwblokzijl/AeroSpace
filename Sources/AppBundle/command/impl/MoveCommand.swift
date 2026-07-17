@@ -21,17 +21,28 @@ struct MoveCommand: Command {
         switch currentWindow.windowParentCases {
             case .unbound: return .fail
             case .tilingContainer(let parent):
+                if parent.layout == .carousel {
+                    guard let rotationDirection = parent.carouselRotationDirection(for: direction),
+                          args.onCarousel == .rotate
+                    else {
+                        return moveOut(tilingWindow: currentWindow, direction: direction, io, args, env)
+                    }
+                    guard let indexOfCurrent = currentWindow.ownIndex else { return .fail(io.err(bugPrompt())) }
+                    let rotationOffset = rotationDirection == .forward ? -1 : 1
+                    let indexOfSiblingTarget = indexOfCurrent + rotationOffset
+                    guard parent.children.indices.contains(indexOfSiblingTarget) else { return .succ }
+                    return moveToSibling(
+                        currentWindow,
+                        parent: parent,
+                        siblingIndex: indexOfSiblingTarget,
+                        direction: direction,
+                        io,
+                    )
+                }
                 guard let indexOfCurrent = currentWindow.ownIndex else { return .fail(io.err(bugPrompt())) }
                 let indexOfSiblingTarget = indexOfCurrent + direction.focusOffset
                 if parent.orientation == direction.orientation && parent.children.indices.contains(indexOfSiblingTarget) {
-                    switch parent.children[indexOfSiblingTarget].tilingTreeNodeCasesOrDie() {
-                        case .tilingContainer(let topLevelSiblingTargetContainer):
-                            return deepMoveIn(window: currentWindow, into: topLevelSiblingTargetContainer, moveDirection: direction, io)
-                        case .window: // "swap windows"
-                            let prevBinding = currentWindow.unbindFromParent()
-                            currentWindow.bind(to: parent, adaptiveWeight: prevBinding.adaptiveWeight, index: indexOfSiblingTarget)
-                            return .succ
-                    }
+                    return moveToSibling(currentWindow, parent: parent, siblingIndex: indexOfSiblingTarget, direction: direction, io)
                 } else {
                     return moveOut(tilingWindow: currentWindow, direction: direction, io, args, env)
                 }
@@ -42,6 +53,23 @@ struct MoveCommand: Command {
             case .macosPopupWindowsContainer:
                 return .fail(io.err(bugPrompt())) // Impossible
         }
+    }
+}
+
+@MainActor private func moveToSibling(
+    _ window: Window,
+    parent: TilingContainer,
+    siblingIndex: Int,
+    direction: CardinalDirection,
+    _ io: CmdIo,
+) -> BinaryExitCode {
+    switch parent.children[siblingIndex].tilingTreeNodeCasesOrDie() {
+        case .tilingContainer(let siblingContainer):
+            return deepMoveIn(window: window, into: siblingContainer, moveDirection: direction, io)
+        case .window:
+            let previousBinding = window.unbindFromParent()
+            window.bind(to: parent, adaptiveWeight: previousBinding.adaptiveWeight, index: siblingIndex)
+            return .succ
     }
 }
 

@@ -24,8 +24,15 @@ public struct LayoutCmdArgs: CmdArgs {
     }
 
     public enum LayoutDescription: String, CaseIterable, Equatable, Sendable {
-        case accordion, tiles
+        case accordion, tiles, carousel
+        case l_carousel, r_carousel, t_carousel, b_carousel
+        case tl_carousel, tr_carousel, bl_carousel, br_carousel
         case horizontal, vertical
+        case left, right, top, bottom
+        case topLeft = "top-left"
+        case topRight = "top-right"
+        case bottomLeft = "bottom-left"
+        case bottomRight = "bottom-right"
         case h_accordion, v_accordion, h_tiles, v_tiles
         case tiling, floating
     }
@@ -66,9 +73,12 @@ func parseLayoutCmdArgs(_ args: StrArrSlice) -> ParsedCmd<LayoutCmdArgs> {
             !cmdArgs.root || cmdArgs.toggleBetween.val.allSatisfy {
                 switch $0 {
                     case .floating, .tiling: false
-                    case .accordion, .h_accordion, .h_tiles,
-                         .horizontal, .tiles, .v_accordion, .v_tiles,
-                         .vertical: true
+                    case .accordion, .carousel, .h_accordion, .h_tiles,
+                         .horizontal, .l_carousel, .r_carousel, .t_carousel,
+                         .b_carousel, .tl_carousel, .tr_carousel, .bl_carousel,
+                         .br_carousel, .left, .right, .top, .bottom, .topLeft,
+                         .topRight, .bottomLeft, .bottomRight, .tiles,
+                         .v_accordion, .v_tiles, .vertical: true
                 }
             }
         }

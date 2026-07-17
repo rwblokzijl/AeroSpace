@@ -8,6 +8,7 @@ public struct MoveCmdArgs: CmdArgs {
             "--window-id": windowIdSubArgParser(),
             "--boundaries": ArgParser(\.rawBoundaries, upcastArgParserFun(parseBoundaries)),
             "--boundaries-action": ArgParser(\.rawBoundariesAction, upcastArgParserFun(parseBoundariesAction)),
+            "--on-carousel": ArgParser(\.rawOnCarousel, upcastArgParserFun(parseOnCarousel)),
             "--fail-if-fullscreen": trueBoolFlag(\.failIfFullscreen),
             "--fail-if-macos-native-fullscreen": trueBoolFlag(\.failIfMacosNativeFullscreen),
         ],
@@ -17,8 +18,14 @@ public struct MoveCmdArgs: CmdArgs {
     public var direction: Lateinit<CardinalDirection> = .uninitialized
     public var rawBoundaries: Boundaries? = nil
     public var rawBoundariesAction: WhenBoundariesCrossed? = nil
+    public var rawOnCarousel: OnCarousel? = nil
     public var failIfFullscreen: Bool = false
     public var failIfMacosNativeFullscreen: Bool = false
+
+    public init(rawArgs: [String], _ direction: CardinalDirection) {
+        self.commonState = .init(rawArgs.slice)
+        self.direction = .initialized(direction)
+    }
 
     public enum Boundaries: String, CaseIterable, Equatable, Sendable {
         case workspace
@@ -30,11 +37,17 @@ public struct MoveCmdArgs: CmdArgs {
         case fail = "fail"
         case createImplicitContainer = "create-implicit-container"
     }
+
+    public enum OnCarousel: String, CaseIterable, Equatable, Sendable {
+        case rotate
+        case leave
+    }
 }
 
 extension MoveCmdArgs {
     public var boundaries: Boundaries { rawBoundaries ?? .workspace }
     public var boundariesAction: WhenBoundariesCrossed { rawBoundariesAction ?? .createImplicitContainer }
+    public var onCarousel: OnCarousel { rawOnCarousel ?? .leave }
 }
 
 func parseMoveCmdArgs(_ args: StrArrSlice) -> ParsedCmd<MoveCmdArgs> {
@@ -54,5 +67,13 @@ private func parseBoundariesAction(i: SubArgParserInput) -> ParsedCliArgs<MoveCm
         return .init(parseEnum(arg, MoveCmdArgs.WhenBoundariesCrossed.self), advanceBy: 1)
     } else {
         return .fail("<action> is mandatory", advanceBy: 0)
+    }
+}
+
+private func parseOnCarousel(i: SubArgParserInput) -> ParsedCliArgs<MoveCmdArgs.OnCarousel> {
+    if let arg = i.nonFlagArgOrNil() {
+        return .init(parseEnum(arg, MoveCmdArgs.OnCarousel.self), advanceBy: 1)
+    } else {
+        return .fail("<carousel-action> is mandatory", advanceBy: 0)
     }
 }

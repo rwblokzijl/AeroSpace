@@ -139,13 +139,16 @@ private let configParser: [String: any ParserProtocol<Config>] = [
     "enable-normalization-flatten-containers": Parser(\.enableNormalizationFlattenContainers, parseBool),
     "enable-normalization-opposite-orientation-for-nested-containers": Parser(\.enableNormalizationOppositeOrientationForNestedContainers, parseBool),
 
-    "default-root-container-layout": Parser(\.defaultRootContainerLayout, parseLayout),
+    "default-root-container-layout": Parser(\.defaultRootContainerLayout, skipParsing(Config().defaultRootContainerLayout)),
+    "default-root-container-carousel-direction": Parser(\.defaultRootContainerCarouselDirection, parseDefaultRootContainerCarouselDirection),
     "default-root-container-orientation": Parser(\.defaultRootContainerOrientation, parseDefaultContainerOrientation),
-
     "start-at-login": Parser(\.startAtLogin, parseBool),
     "auto-reload-config": Parser(\.autoReloadConfig, parseBool),
     "automatically-unhide-macos-hidden-apps": Parser(\.automaticallyUnhideMacosHiddenApps, parseBool),
     "accordion-padding": Parser(\.accordionPadding, parseInt),
+    "carousel-padding": Parser(\.carouselPadding, parseInt),
+    "carousel-padding-horizontal": Parser(\.carouselPaddingHorizontal, parseInt),
+    "carousel-padding-vertical": Parser(\.carouselPaddingVertical, parseInt),
     persistentWorkspacesKey: Parser(\.persistentWorkspaces, parsePersistentWorkspaces),
     "exec-on-workspace-change": Parser(\.execOnWorkspaceChange, parseArrayOfStrings),
     "exec": Parser(\.execConfig, parseExecConfig),
@@ -264,6 +267,15 @@ struct ParseConfigResult {
     var config = rawTable.parseTable(Config(), configParser, .emptyRoot, &c)
     config.configVersion = configVersion
 
+    populateDefaultRootContainerLayout(rawTable: rawTable, config: &config, &c)
+
+    if rawTable["carousel-padding-horizontal"] == nil {
+        config.carouselPaddingHorizontal = config.carouselPadding
+    }
+    if rawTable["carousel-padding-vertical"] == nil {
+        config.carouselPaddingVertical = config.carouselPadding
+    }
+
     if let mapping = rawTable[keyMappingConfigRootKey].flatMap({ parseKeyMapping($0, .rootKey(keyMappingConfigRootKey), &c) }) {
         config.keyMapping = mapping
     }
@@ -313,6 +325,23 @@ struct ParseConfigResult {
         c.warnings.append(.init(.emptyRoot, msg))
     }
     return ParseConfigResult(config: config, errors: c.errors, warnings: c.warnings)
+}
+
+private func populateDefaultRootContainerLayout(
+    rawTable: OrderedJson.JsonDict,
+    config: inout Config,
+    _ c: inout ConfigParserContext,
+) {
+    guard let rawDefaultRootLayout = rawTable["default-root-container-layout"] else { return }
+    let backtrace = ConfigBacktrace.rootKey("default-root-container-layout")
+    guard let parsed = parseDefaultRootContainerLayout(rawDefaultRootLayout, backtrace).getOrNil(appendErrorTo: &c.errors) else { return }
+
+    config.defaultRootContainerLayout = parsed.layout
+    let layoutIsGenericCarousel = rawDefaultRootLayout.asStringOrNil == Layout.carousel.rawValue
+    let hasExplicitCarouselDirection = rawTable["default-root-container-carousel-direction"] != nil
+    if layoutIsGenericCarousel && hasExplicitCarouselDirection { return }
+
+    config.defaultRootContainerCarouselDirection = parsed.carouselDirection
 }
 
 func parseIndentForNestedContainersWithTheSameOrientation(_ _: OrderedJson, _ backtrace: ConfigBacktrace) -> ResOrConfigParseDiagnostic<Void> {
@@ -390,6 +419,18 @@ private func parseLayout(_ raw: OrderedJson, _ backtrace: ConfigBacktrace) -> Re
         .flatMap { $0.parseLayout().toResult(.init(backtrace, "Can't parse layout '\($0)'")) }
 }
 
+private func parseDefaultRootContainerLayout(
+    _ raw: OrderedJson,
+    _ backtrace: ConfigBacktrace,
+) -> ResOrConfigParseDiagnostic<(layout: Layout, carouselDirection: CarouselDirection)> {
+    parseString(raw, backtrace)
+        .flatMap { layoutString in
+            layoutString
+                .parseLayoutAndCarouselDirection()
+                .toResult(.init(backtrace, "Can't parse layout '\(layoutString)'"))
+        }
+}
+
 private func skipParsing<T: Sendable>(_ value: T) -> @Sendable (_ raw: OrderedJson, _ backtrace: ConfigBacktrace) -> ResOrConfigParseDiagnostic<T> {
     { _, _ in .success(value) }
 }
@@ -415,6 +456,13 @@ private func parseDefaultContainerOrientation(_ raw: OrderedJson, _ backtrace: C
     parseString(raw, backtrace).flatMap {
         DefaultContainerOrientation(rawValue: $0)
             .toResult(.init(backtrace, "Can't parse default container orientation '\($0)'"))
+    }
+}
+
+private func parseDefaultRootContainerCarouselDirection(_ raw: OrderedJson, _ backtrace: ConfigBacktrace) -> ResOrConfigParseDiagnostic<CarouselDirection> {
+    parseString(raw, backtrace).flatMap {
+        CarouselDirection(rawValue: $0)
+            .toResult(.init(backtrace, "Can't parse default root container carousel direction '\($0)'"))
     }
 }
 
