@@ -127,10 +127,17 @@ private func nativeFocusSnapshotFields(
         "axFocusedUiWindowId": focusedUi.flatMap(axWindowId).map(String.init),
         "axFocusedUiRole": focusedUi.flatMap { axString($0, kAXRoleAttribute) },
         "axFocusedUiTitle": focusedUi.flatMap { axString($0, kAXTitleAttribute) },
-        "visibleWorkspaces": DispatchQueue.main.sync {
-            Workspace.all.filter(\.isVisible).map(\.name).sorted().joined(separator: ",")
-        },
+        "visibleWorkspaces": visibleWorkspaceNamesForFocusDebug(),
     ])
+}
+
+private func visibleWorkspaceNamesForFocusDebug() -> String {
+    let readVisibleWorkspaces = {
+        MainActor.assumeIsolated {
+            Workspace.all.filter(\.isVisible).map(\.name).sorted().joined(separator: ",")
+        }
+    }
+    return Thread.isMainThread ? readVisibleWorkspaces() : DispatchQueue.main.sync(execute: readVisibleWorkspaces)
 }
 
 func emitDeepFocusSnapshotIfEnabled(

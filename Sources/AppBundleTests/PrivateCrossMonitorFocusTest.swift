@@ -154,6 +154,29 @@ final class PrivateCrossMonitorFocusTest: XCTestCase {
         XCTAssertTrue(didCallMakeKeyWindow)
     }
 
+    func testPrivateFocusWindowFailsWhenFocusWithoutRaiseFails() {
+        let defaults = makeDefaults()
+        var didCallMakeKeyWindow = false
+
+        let didFocus = privateFocusWindow(
+            appPid: 42,
+            windowId: 7,
+            previouslyFocusedWindowId: 6,
+            userDefaults: defaults,
+            processSerialNumberProvider: { _ in ProcessSerialNumber(highLongOfPSN: 1, lowLongOfPSN: 2) },
+            invokeFront: { _, _, _ in .success },
+            invokeMakeKeyWindow: { _, _ in
+                didCallMakeKeyWindow = true
+                return true
+            },
+            invokeFocusWithoutRaise: { _, _, _, _ in false },
+        )
+
+        XCTAssertFalse(didFocus)
+        XCTAssertFalse(didCallMakeKeyWindow)
+        XCTAssertFalse(defaults.bool(forKey: privateCrossMonitorFocusPendingKey))
+    }
+
     @MainActor
     func testStartupGuardDisablesPrivateFocusAfterPendingCrashMarker() {
         let defaults = makeDefaults()

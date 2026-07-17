@@ -6,6 +6,7 @@ import PrivateApi
 import os
 
 private let privateCrossMonitorFocusLogger = Logger(subsystem: aeroSpaceAppId, category: "PrivateCrossMonitorFocus")
+private let privateCrossMonitorFocusLock = NSLock()
 
 let privateCrossMonitorFocusPendingKey =
     "i-am-about-to-use-private-api-to-reliably-focus-window-on-another-monitor"
@@ -124,6 +125,10 @@ func privateFocusWindow(
     invokeMakeKeyWindow: (UnsafeMutablePointer<ProcessSerialNumber>, UInt32) -> Bool = MakeKeyWindowCompat,
     invokeFocusWithoutRaise: (UnsafeMutablePointer<ProcessSerialNumber>, UInt32, UnsafeMutablePointer<ProcessSerialNumber>, UInt32) -> Bool = FocusWindowWithoutRaiseCompat,
 ) -> Bool {
+    privateCrossMonitorFocusLock.lock()
+    defer {
+        privateCrossMonitorFocusLock.unlock()
+    }
     guard var psn = processSerialNumberProvider(appPid) else { return false }
     userDefaults.set(true, forKey: privateCrossMonitorFocusPendingKey)
     userDefaults.synchronize()
@@ -137,7 +142,9 @@ func privateFocusWindow(
 
     if let previouslyFocusedWindowId, previouslyFocusedWindowId != windowId {
         var focusedPsn = psn
-        _ = invokeFocusWithoutRaise(&psn, windowId, &focusedPsn, previouslyFocusedWindowId)
+        guard invokeFocusWithoutRaise(&psn, windowId, &focusedPsn, previouslyFocusedWindowId) else {
+            return false
+        }
     }
 
     return invokeMakeKeyWindow(&psn, windowId)

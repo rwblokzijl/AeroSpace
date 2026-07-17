@@ -1,30 +1,34 @@
 // This file exists purely because xcode doesn't like header only targets, SPM is fine with them
 #import "private.h"
 #import <dlfcn.h>
+#import <pthread.h>
 #import <stdlib.h>
 #import <string.h>
 
 typedef CGError (*SLPSSetFrontProcessWithOptionsFunc)(ProcessSerialNumber *psn, uint32_t identifier, uint32_t mode);
 typedef CGError (*SLPSPostEventRecordToFunc)(ProcessSerialNumber *psn, uint8_t *bytes);
 
+static SLPSPostEventRecordToFunc postEventRecordToFunction = NULL;
+static pthread_once_t postEventRecordToOnce = PTHREAD_ONCE_INIT;
+static SLPSSetFrontProcessWithOptionsFunc setFrontProcessWithOptionsFunction = NULL;
+static pthread_once_t setFrontProcessWithOptionsOnce = PTHREAD_ONCE_INIT;
+
+static void resolvePostEventRecordToOnce(void) {
+    postEventRecordToFunction = (SLPSPostEventRecordToFunc)dlsym(RTLD_DEFAULT, "SLPSPostEventRecordTo");
+}
+
 static SLPSPostEventRecordToFunc resolvePostEventRecordTo(void) {
-    static SLPSPostEventRecordToFunc function = NULL;
-    static bool resolved = false;
-    if (!resolved) {
-        function = (SLPSPostEventRecordToFunc)dlsym(RTLD_DEFAULT, "SLPSPostEventRecordTo");
-        resolved = true;
-    }
-    return function;
+    pthread_once(&postEventRecordToOnce, resolvePostEventRecordToOnce);
+    return postEventRecordToFunction;
+}
+
+static void resolveSetFrontProcessWithOptionsOnce(void) {
+    setFrontProcessWithOptionsFunction = (SLPSSetFrontProcessWithOptionsFunc)dlsym(RTLD_DEFAULT, "_SLPSSetFrontProcessWithOptions");
 }
 
 CGError SLPSSetFrontProcessWithOptionsCompat(ProcessSerialNumber *psn, uint32_t identifier, uint32_t mode) {
-    static SLPSSetFrontProcessWithOptionsFunc function = NULL;
-    static bool resolved = false;
-    if (!resolved) {
-        function = (SLPSSetFrontProcessWithOptionsFunc)dlsym(RTLD_DEFAULT, "_SLPSSetFrontProcessWithOptions");
-        resolved = true;
-    }
-    return function ? function(psn, identifier, mode) : kCGErrorFailure;
+    pthread_once(&setFrontProcessWithOptionsOnce, resolveSetFrontProcessWithOptionsOnce);
+    return setFrontProcessWithOptionsFunction ? setFrontProcessWithOptionsFunction(psn, identifier, mode) : kCGErrorFailure;
 }
 
 bool SLPSPostEventRecordToCompatAvailable(void) {
@@ -44,13 +48,13 @@ bool MakeKeyWindowCompat(ProcessSerialNumber *psn, uint32_t identifier) {
     memset(bytes + 0x20, 0xFF, 0x10);
 
     bytes[0x08] = 0x01;
-    function(psn, bytes);
+    CGError firstPost = function(psn, bytes);
 
     bytes[0x08] = 0x02;
-    function(psn, bytes);
+    CGError secondPost = function(psn, bytes);
 
     free(bytes);
-    return true;
+    return firstPost == kCGErrorSuccess && secondPost == kCGErrorSuccess;
 }
 
 bool FocusWindowWithoutRaiseCompat(
@@ -73,16 +77,20 @@ bool FocusWindowWithoutRaiseCompat(
 
     bytes[0x8a] = 0x02;
     memcpy(bytes + 0x3c, &focusedWindowIdentifier, sizeof(uint32_t));
-    function(focusedWindowPsn, bytes);
+    CGError firstPost = function(focusedWindowPsn, bytes);
+    if (firstPost != kCGErrorSuccess) {
+        free(bytes);
+        return false;
+    }
 
     usleep(10000);
 
     bytes[0x8a] = 0x01;
     memcpy(bytes + 0x3c, &windowIdentifier, sizeof(uint32_t));
-    function(windowPsn, bytes);
+    CGError secondPost = function(windowPsn, bytes);
 
     free(bytes);
-    return true;
+    return secondPost == kCGErrorSuccess;
 }
 
 OSStatus GetProcessForPIDCompat(pid_t pid, ProcessSerialNumber *psn) {
