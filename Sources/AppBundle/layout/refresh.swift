@@ -142,7 +142,9 @@ private func refresh() async throws {
 
 func refreshObs(_: AXObserver, ax: AXUIElement, notif: CFString, _: UnsafeMutableRawPointer?) {
     let notif = notif as String
-    let windowId = ax.containingWindowId()
+    let windowId = notif == kAXFocusedWindowChangedNotification
+        ? ax.get(Ax.focusedWindowAttr)?.windowId
+        : ax.containingWindowId()
     Task.startUnstructured { @MainActor in
         if !TrayMenuModel.shared.isEnabled { return }
         if consumeSuppressedMacOsEvent(notification: notif, windowId: windowId) != nil {

@@ -149,12 +149,11 @@ final class MacApp: AbstractApp {
 
     @MainActor func nativeRaise(_ windowId: UInt32, registerSuppressedEvents: Bool = true) async throws {
         if serverArgs.isReadOnly { return }
-        if registerSuppressedEvents {
+        let didRaise = try await withWindow(windowId, .cancellable) { window, job in
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
+        } == true
+        if didRaise && registerSuppressedEvents {
             registerSuppressedFocusedWindowChanged(for: [windowId], reason: "nativeRaise")
-        }
-        try await withWindow(windowId) { window, job in
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-            return ()
         }
     }
 
