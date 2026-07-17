@@ -109,6 +109,24 @@ final class FocusCommandTest: XCTestCase {
         assertEquals(focus.windowOrNil?.windowId, 2)
     }
 
+    func testFocusWorkspaceWithoutWindowDoesNotFocusMostRecentWindow() {
+        let currentWorkspace = Workspace.get(byName: name)
+        currentWorkspace.rootTilingContainer.apply {
+            assertEquals(TestWindow.new(id: 1, parent: $0).focusWindow(), true)
+        }
+
+        let clickedWorkspace = Workspace.get(byName: "clicked")
+        clickedWorkspace.rootTilingContainer.apply {
+            TestWindow.new(id: 2, parent: $0)
+            TestWindow.new(id: 3, parent: $0)
+        }
+
+        assertEquals(clickedWorkspace.focusWorkspaceWithoutWindow(), true)
+        assertEquals(focus.workspace, clickedWorkspace)
+        assertEquals(focus.windowOrNil, nil)
+        assertEquals(clickedWorkspace.mostRecentWindowRecursive?.windowId, 3)
+    }
+
     func testFocusOverFloatingWindows() async {
         assertEquals(focus.windowOrNil, nil)
         Workspace.get(byName: name).floatingWindowsContainer.apply {
