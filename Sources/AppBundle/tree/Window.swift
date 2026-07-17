@@ -37,7 +37,7 @@ open class Window: TreeNode, Hashable {
     var isHiddenInCorner: Bool { die("Not implemented") }
     @MainActor func nativeFocus() { die("Not implemented") }
     @MainActor
-    func nativeRaise() async throws {}
+    func nativeRaise() async throws { die("Not implemented") }
     @MainActor
     func nativeRaise(registerSuppressedEvents: Bool) async throws { try await nativeRaise() }
     func getAxRect(_ cm: CancellationMode) async throws -> Rect? { die("Not implemented") }
