@@ -9,11 +9,24 @@ enum GlobalObserver {
             return
         }
         let notifName = notification.name.rawValue
+        let bundleId = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
         Task.startUnstructured { @MainActor in
+            emitFocusDebugLog(
+                "global-event-received",
+                fields: focusDebugFields(notification: notifName, appId: bundleId),
+            )
             if !TrayMenuModel.shared.isEnabled { return }
             if notifName == NSWorkspace.didActivateApplicationNotification.rawValue {
+                emitFocusDebugLog(
+                    "global-event-scheduled",
+                    fields: focusDebugFields(notification: notifName, reason: "optimistic-pre-layout", appId: bundleId),
+                )
                 scheduleCancellableCompleteRefreshSession(.globalObserver(notifName), optimisticallyPreLayoutWorkspaces: true)
             } else {
+                emitFocusDebugLog(
+                    "global-event-scheduled",
+                    fields: focusDebugFields(notification: notifName, appId: bundleId),
+                )
                 scheduleCancellableCompleteRefreshSession(.globalObserver(notifName))
             }
         }
@@ -21,8 +34,13 @@ enum GlobalObserver {
 
     private static func onHideApp(_ notification: Notification) {
         let notifName = notification.name.rawValue
+        let bundleId = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
         Task.startUnstructured { @MainActor in
             guard let token: RunSessionGuard = .isServerEnabled else { return }
+            emitFocusDebugLog(
+                "global-hide-event-received",
+                fields: focusDebugFields(notification: notifName, appId: bundleId),
+            )
             try await runLightSession(.globalObserver(notifName), token) {
                 if config.automaticallyUnhideMacosHiddenApps {
                     if let w = prevFocus?.windowOrNil,
@@ -32,6 +50,10 @@ enum GlobalObserver {
                        MacApp.allAppsMap.values.count(where: { $0.nsApp.isHidden }) == 1
                     {
                         // Force focus
+                        emitFocusDebugLog(
+                            "global-hide-force-focus",
+                            fields: focusDebugFields(windowId: w.windowId, notification: notifName, appId: w.app.rawAppBundleId),
+                        )
                         _ = w.focusWindow()
                         w.nativeFocus()
                     }
@@ -62,15 +84,27 @@ enum GlobalObserver {
                 try await resetManipulatedWithMouseIfPossible()
                 let mouseLocation = mouseLocation
                 let clickedMonitor = mouseLocation.monitorApproximation
+                emitFocusDebugLog(
+                    "global-left-mouse-up",
+                    fields: focusDebugFields(reason: "clicked-monitor=\(clickedMonitor.activeWorkspace.name)"),
+                )
                 switch true {
                     // Detect clicks on desktop of different monitors
                     case clickedMonitor.visibleRect.contains(mouseLocation) && clickedMonitor.activeWorkspace != focus.workspace:
+                        emitFocusDebugLog(
+                            "global-left-mouse-up-run-session",
+                            fields: focusDebugFields(reason: "focus-workspace=\(clickedMonitor.activeWorkspace.name)"),
+                        )
                         _ = try await runLightSession(.globalObserverLeftMouseUp, token) {
                             clickedMonitor.activeWorkspace.focusWorkspace()
                         }
                     // Detect close button clicks for unfocused windows. Yes, kAXUIElementDestroyedNotification is that unreliable
                     //  And trigger new window detection that could be delayed due to mouseDown event
                     default:
+                        emitFocusDebugLog(
+                            "global-left-mouse-up-scheduled",
+                            fields: focusDebugFields(notification: NSWorkspace.activeSpaceDidChangeNotification.rawValue),
+                        )
                         scheduleCancellableCompleteRefreshSession(.globalObserverLeftMouseUp)
                 }
             }

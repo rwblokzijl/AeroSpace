@@ -4,6 +4,8 @@ import Foundation
 
 @MainActor public func initAppBundle() {
     Task.startUnstructured {
+        handlePrivateCrossMonitorFocusStartupGuard()
+        logPrivateCrossMonitorFocusStartupStatus()
         initTerminationHandler()
         unsafe _isCli = false
         initServerArgs()

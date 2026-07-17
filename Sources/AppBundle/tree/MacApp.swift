@@ -130,6 +130,176 @@ final class MacApp: AbstractApp {
     @MainActor func nativeFocus(_ windowId: UInt32) {
         if serverArgs.isReadOnly { return }
         MacApp.focusJob?.cancel()
+        let targetWindow = Window.get(byId: windowId)
+        let privateFocusEnvironment = targetWindow.map(privateCrossMonitorFocusEnvironment(for:))
+        let privateFocusDecision = privateFocusEnvironment.map(privateCrossMonitorFocusDecision(for:))
+        emitFocusDebugLog(
+            "native-focus-request",
+            fields: mergeFocusDebugFields(focusDebugFields(windowId: windowId, appId: nsApp.idForDebug), [
+                "decision": privateFocusDecision.map { String(describing: $0) },
+            ]),
+        )
+
+        func schedulePublicNativeFocus(_ context: String) {
+            registerSuppressedNativeFocusExpectation(
+                appPid: pid,
+                expectedWindowId: windowId,
+                reason: context,
+            )
+            let publicRunFields = focusDebugFields(windowId: windowId, reason: context, appId: nsApp.idForDebug)
+            MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [nsApp] window, job in
+                emitFocusDebugLog(
+                    "native-focus-public-run",
+                    fields: publicRunFields,
+                )
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "public.before",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: publicRunFields,
+                )
+                // Raise firstly to make sure that by the time we activate the app, the window would be already on top
+                window.set(Ax.isMainAttr, true)
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "public.after-main",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: publicRunFields,
+                )
+                AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "public.after-raise",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: publicRunFields,
+                )
+                nsApp.activate(options: .activateIgnoringOtherApps)
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "public.after-activate",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: publicRunFields,
+                )
+            }
+            if let privateFocusEnvironment {
+                emitPrivateCrossMonitorFocusLog(
+                    event: context,
+                    appIdForDebug: nsApp.idForDebug,
+                    windowId: windowId,
+                    sourceMonitorPoint: privateFocusEnvironment.sourceMonitorPoint,
+                    targetMonitorPoint: privateFocusEnvironment.targetMonitorPoint,
+                    screensHaveSeparateSpaces: privateFocusEnvironment.screensHaveSeparateSpaces,
+                )
+            }
+        }
+
+        if case .some(.skip(.disabled)) = privateFocusDecision, let privateFocusEnvironment {
+            emitPrivateCrossMonitorFocusLog(
+                event: "skip",
+                appIdForDebug: nsApp.idForDebug,
+                windowId: windowId,
+                sourceMonitorPoint: privateFocusEnvironment.sourceMonitorPoint,
+                targetMonitorPoint: privateFocusEnvironment.targetMonitorPoint,
+                screensHaveSeparateSpaces: privateFocusEnvironment.screensHaveSeparateSpaces,
+                reason: PrivateCrossMonitorFocusSkipReason.disabled.rawValue,
+            )
+        }
+        if case .some(.usePrivate) = privateFocusDecision, let privateFocusEnvironment {
+            emitPrivateCrossMonitorFocusLog(
+                event: "selected",
+                appIdForDebug: nsApp.idForDebug,
+                windowId: windowId,
+                sourceMonitorPoint: privateFocusEnvironment.sourceMonitorPoint,
+                targetMonitorPoint: privateFocusEnvironment.targetMonitorPoint,
+                screensHaveSeparateSpaces: privateFocusEnvironment.screensHaveSeparateSpaces,
+            )
+            registerSuppressedNativeFocusExpectation(
+                appPid: pid,
+                expectedWindowId: windowId,
+                reason: "privateFocus",
+            )
+            let previouslyFocusedSameAppWindowId: UInt32? = {
+                guard let nativeFocusedWindowId = getLastKnownNativeFocusedWindowId(),
+                      let nativeFocusedWindow = Window.get(byId: nativeFocusedWindowId),
+                      nativeFocusedWindow.app.pid == pid
+                else {
+                    return nil
+                }
+                return nativeFocusedWindowId
+            }()
+            let privateRunFields = focusDebugFields(windowId: windowId, appId: nsApp.idForDebug)
+            MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [nsApp, pid] window, job in
+                emitFocusDebugLog(
+                    "native-focus-private-run",
+                    fields: privateRunFields,
+                )
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "private.before",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: privateRunFields,
+                )
+                window.set(Ax.isMainAttr, true)
+                emitDeepFocusSnapshotIfEnabled(
+                    stage: "private.after-main",
+                    targetWindowId: windowId,
+                    targetApp: nsApp,
+                    logicalFields: privateRunFields,
+                )
+                if privateFocusWindow(
+                    appPid: pid,
+                    windowId: windowId,
+                    previouslyFocusedWindowId: previouslyFocusedSameAppWindowId
+                ) {
+                    emitDeepFocusSnapshotIfEnabled(
+                        stage: "private.after-private-front",
+                        targetWindowId: windowId,
+                        targetApp: nsApp,
+                        logicalFields: privateRunFields,
+                    )
+                    emitPrivateCrossMonitorFocusLog(
+                        event: "success",
+                        appIdForDebug: nsApp.idForDebug,
+                        windowId: windowId,
+                        sourceMonitorPoint: privateFocusEnvironment.sourceMonitorPoint,
+                        targetMonitorPoint: privateFocusEnvironment.targetMonitorPoint,
+                        screensHaveSeparateSpaces: privateFocusEnvironment.screensHaveSeparateSpaces,
+                    )
+                } else {
+                    emitDeepFocusSnapshotIfEnabled(
+                        stage: "private.after-private-front-failed",
+                        targetWindowId: windowId,
+                        targetApp: nsApp,
+                        logicalFields: privateRunFields,
+                    )
+                    AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+                    emitDeepFocusSnapshotIfEnabled(
+                        stage: "private-fallback.after-raise",
+                        targetWindowId: windowId,
+                        targetApp: nsApp,
+                        logicalFields: privateRunFields,
+                    )
+                    nsApp.activate(options: .activateIgnoringOtherApps)
+                    emitDeepFocusSnapshotIfEnabled(
+                        stage: "private-fallback.after-activate",
+                        targetWindowId: windowId,
+                        targetApp: nsApp,
+                        logicalFields: privateRunFields,
+                    )
+                    emitPrivateCrossMonitorFocusLog(
+                        event: "fallback",
+                        appIdForDebug: nsApp.idForDebug,
+                        windowId: windowId,
+                        sourceMonitorPoint: privateFocusEnvironment.sourceMonitorPoint,
+                        targetMonitorPoint: privateFocusEnvironment.targetMonitorPoint,
+                        screensHaveSeparateSpaces: privateFocusEnvironment.screensHaveSeparateSpaces,
+                        reason: "private-call-failed",
+                        level: .error,
+                    )
+                }
+            }
+            return
+        }
         // Performance optimization. If possible avoid doing AX requests
         // (important for apps which are slow at responding even such basic AX requests. E.g. Godot)
         // Beware of the macOS bug: https://github.com/nikitabobko/AeroSpace/issues/101
@@ -138,21 +308,21 @@ final class MacApp: AbstractApp {
         {
             nsApp.activate(options: .activateIgnoringOtherApps)
         } else {
-            MacApp.focusJob = withWindowAsync(windowId, .cancellable) { [nsApp] window, job in
-                // Raise firstly to make sure that by the time we activate the app, the window would be already on top
-                window.set(Ax.isMainAttr, true)
-                AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-                nsApp.activate(options: .activateIgnoringOtherApps)
-            }
+            schedulePublicNativeFocus("public-focus")
         }
     }
 
     @MainActor func nativeRaise(_ windowId: UInt32, registerSuppressedEvents: Bool = true) async throws {
         if serverArgs.isReadOnly { return }
-        let didRaise = try await withWindow(windowId, .cancellable) { window, job in
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString) == .success
-        } == true
-        if didRaise && registerSuppressedEvents {
+        guard let result = try await withWindow(windowId, .cancellable, { window, job in
+            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        }) else {
+            throw "Can't raise missing window \(windowId)"
+        }
+        guard result == .success else {
+            throw "Can't raise window \(windowId): \(result)"
+        }
+        if registerSuppressedEvents {
             registerSuppressedFocusedWindowChanged(for: [windowId], reason: "nativeRaise")
         }
     }
