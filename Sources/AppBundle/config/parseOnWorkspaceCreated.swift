@@ -62,9 +62,9 @@ private func parseWorkspaceCreatedCallback(_ raw: OrderedJson, _ backtrace: Conf
         myContext.errors.append(.init(backtrace, "'initial-root-container-layout' is mandatory key"))
     }
 
+    c.warnings += myContext.warnings
     if !myContext.errors.isEmpty {
         c.errors += myContext.errors
-        c.warnings += myContext.warnings
         return nil
     }
 

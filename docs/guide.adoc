@@ -623,6 +623,9 @@ on-window-detected = [
 
 You can use `on-workspace-created` to configure the initial root container layout for matching workspaces.
 
+Every `[[on-workspace-created]]` block has `if.*` optional matcher keys and a mandatory
+`initial-root-container-layout` key.
+
 [source,toml]
 ----
 [[on-workspace-created]]
