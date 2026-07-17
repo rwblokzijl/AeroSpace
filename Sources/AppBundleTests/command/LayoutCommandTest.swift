@@ -348,7 +348,7 @@ final class LayoutCommandTest: XCTestCase {
         assertEquals(root.layoutDescription, .h_tiles([.window(1), .window(2)]))
     }
 
-    func testLayoutCarouselRestacksWhenChangingLayoutFamily() async throws {
+    func testLayoutCarouselRestacksWhenChangingLayoutFamily() async {
         let workspace = Workspace.get(byName: name)
         workspace.rootTilingContainer.layout = .tiles
         workspace.rootTilingContainer.apply {
@@ -357,7 +357,7 @@ final class LayoutCommandTest: XCTestCase {
             TestWindow.new(id: 3, parent: $0)
         }
 
-        try await parseCommand("layout carousel").cmdOrDie.run(.defaultEnv, .emptyStdin)
+        await parseCommand("layout carousel").cmdOrDie.run(.defaultEnv, .emptyStdin)
 
         assertEquals(workspace.rootTilingContainer.layout, .carousel)
         assertEquals(TestWindow.nativeRaiseWindowIds, [1, 2, 3])
